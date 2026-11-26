@@ -14,6 +14,7 @@ import {
   blockingReason,
   canAnalyzeNow,
   canLoadNow,
+  loadBlockedReasonOf,
   acceptKeysOfState,
   pointChoicesOfState,
   renameChoicesOfState,
@@ -153,6 +154,7 @@ export const EjesIdeWizard: React.FC = () => {
             mapBase={ejesGeometryMapBaseOf(state)}
             splitBase={ejesSplitPointsBaseOf(state, snapshot.jobId)}
             canLoad={canLoadNow(state, snapshot)}
+            loadBlockedReason={loadBlockedReasonOf(state, snapshot)}
             accept={{
               keys: acceptKeysOfState(state, snapshot),
               pointChoices: pointChoicesOfState(state, snapshot),

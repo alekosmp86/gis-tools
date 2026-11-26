@@ -36,6 +36,8 @@ export interface EjesResultStepProps {
   splitBase?: EjesSplitPointsBase | null;
   /** Same gate as the Revisar step: finished dry-run of these tables, no blockers, password typed. */
   canLoad: boolean;
+  /** Why the load is not offered after a finished analysis; null when it is. */
+  loadBlockedReason?: string | null;
   /** The accept controls of the review lists; shown only on a dry-run report, and absent means read-only. */
   accept?: EjesAcceptView;
   onLoad: () => void;
@@ -110,6 +112,7 @@ export const EjesResultStep: React.FC<EjesResultStepProps> = ({
   mapBase,
   splitBase = null,
   canLoad,
+  loadBlockedReason = null,
   accept,
   onLoad,
   onNewRun,
@@ -147,6 +150,7 @@ export const EjesResultStep: React.FC<EjesResultStepProps> = ({
               </div>
             </>
           )}
+          {!canLoad && loadBlockedReason !== null && <AlertMessage type={AlertType.WARNING} text={loadBlockedReason} />}
           {actions}
         </div>
       );

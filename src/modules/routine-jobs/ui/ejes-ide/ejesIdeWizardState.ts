@@ -215,12 +215,23 @@ export function ejesSplitPointsBaseOf(state: EjesWizardState, jobId: string | un
   };
 }
 
+/** Why "Cargar ahora" is not offered for a finished analysis; null when it is or when no dry run finished. */
+export function loadBlockedReasonOf(state: EjesWizardState, snapshot: EjesRunSnapshot): string | null {
+  const result = snapshot.job?.result;
+  if (snapshot.phase !== RunPhase.DONE || result === undefined || snapshot.plan?.dryRun !== true) return null;
+  if (result.blockers.length > 0) return "El análisis tiene bloqueos: revise la lista de bloqueos del informe.";
+  if (result.counts.manualSplitsIgnored > 0)
+    return `${result.counts.manualSplitsIgnored} división(es) manual(es) se ignoraron: quítelas o corríjalas y analice de nuevo.`;
+  if (state.connection.password === "") return "Falta la contraseña de la conexión: escríbala en el paso Conexión y analice de nuevo.";
+  if (snapshot.plan.analysisKey !== ejesAnalysisKeyOf(toEjesStartRequest(state, { dryRun: true })))
+    return "Este análisis no corresponde a la conexión, tablas o departamento actuales: analice de nuevo.";
+  return null;
+}
+
 /** "Cargar ahora" needs an analysis of this same connection, tables, twin picks and manual splits that finished with no blocker. */
 export function canLoadNow(state: EjesWizardState, snapshot: EjesRunSnapshot): boolean {
-  const result = snapshot.job?.result;
-  if (snapshot.phase !== RunPhase.DONE || result === undefined || snapshot.plan?.dryRun !== true) return false;
-  if (result.blockers.length > 0 || result.counts.manualSplitsIgnored > 0 || state.connection.password === "") return false;
-  return snapshot.plan.analysisKey === ejesAnalysisKeyOf(ejesAnalysisRequestOf(state));
+  const finishedDryRun = snapshot.phase === RunPhase.DONE && snapshot.job?.result !== undefined && snapshot.plan?.dryRun === true;
+  return finishedDryRun && loadBlockedReasonOf(state, snapshot) === null;
 }
 
 /** The accepted keys of the analysis on screen: none when the acceptance was made for another analysis. */
@@ -302,6 +313,11 @@ function manualSplitIgnoredChangedOf(state: EjesWizardState, change: EjesIgnored
   return { ...state, manualSplits, ignoredRefs: ignoredRefsAfter(state.ignoredRefs, change) };
 }
 
+function withoutSplitAcceptance(state: EjesWizardState): EjesWizardState {
+  if (state.acceptance === null) return state;
+  return { ...state, acceptance: { ...state.acceptance, splits: [], pointChoices: [] } };
+}
+
 function connectionReducer(state: EjesWizardState, field: ConnectionField, value: string): EjesWizardState {
   const connection = { ...state.connection, [field]: value };
   if (field === "password") return { ...state, connection };
@@ -336,11 +352,11 @@ export function ejesWizardReducer(state: EjesWizardState, action: EjesWizardActi
         acceptance: renameChoiceAfter(state.acceptance, action.analysisKey, { idcalle: action.idcalle, name: action.name }),
       };
     case "twinPickChanged":
-      return { ...state, twinPicks: twinPicksAfter(state.twinPicks, action.change) };
+      return withoutSplitAcceptance({ ...state, twinPicks: twinPicksAfter(state.twinPicks, action.change) });
     case "manualSplitChanged":
-      return manualSplitChangedOf(state, action.change);
+      return withoutSplitAcceptance(manualSplitChangedOf(state, action.change));
     case "manualSplitIgnoredChanged":
-      return manualSplitIgnoredChangedOf(state, action.change);
+      return withoutSplitAcceptance(manualSplitIgnoredChangedOf(state, action.change));
     case "next":
       return canContinue(state) ? moveTo(state, stepAfter(state.step, 1)) : state;
     case "back":
