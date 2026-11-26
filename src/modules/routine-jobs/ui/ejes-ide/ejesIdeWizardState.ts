@@ -215,12 +215,12 @@ export function ejesSplitPointsBaseOf(state: EjesWizardState, jobId: string | un
   };
 }
 
-/** "Cargar ahora" needs an analysis of this same connection and tables that finished with no blocker. */
+/** "Cargar ahora" needs an analysis of this same connection, tables, twin picks and manual splits that finished with no blocker. */
 export function canLoadNow(state: EjesWizardState, snapshot: EjesRunSnapshot): boolean {
   const result = snapshot.job?.result;
   if (snapshot.phase !== RunPhase.DONE || result === undefined || snapshot.plan?.dryRun !== true) return false;
   if (result.blockers.length > 0 || result.counts.manualSplitsIgnored > 0 || state.connection.password === "") return false;
-  return snapshot.plan.analysisKey === ejesAnalysisKeyOf(toEjesStartRequest(state, { dryRun: true }));
+  return snapshot.plan.analysisKey === ejesAnalysisKeyOf(ejesAnalysisRequestOf(state));
 }
 
 /** The accepted keys of the analysis on screen: none when the acceptance was made for another analysis. */
