@@ -1,3 +1,4 @@
+/** @deprecated Replaced by jobs/ejes-ide. Remove with ui/ejes-calles, api/ejes*.ts, their routes and the registrations in manifest.ts and requestParsing.ts. */
 export const EJES_TABLE_ROLE = {
   STAGING: "ejes-origen",
   ROAD_SECTION: "ejes-tramos",
