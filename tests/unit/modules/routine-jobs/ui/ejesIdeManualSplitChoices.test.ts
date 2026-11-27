@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { acceptedRequestOf } from "@/modules/routine-jobs/ui/ejes-ide/ejesAccept";
+import { acceptedRequestOf, acceptKeysOf, carriedAcceptanceOf, pointChoicesOf } from "@/modules/routine-jobs/ui/ejes-ide/ejesAccept";
 
 const NO_KEYS = { splits: [], plainRemovals: [], merges: [], twinRemovals: [] };
 
@@ -30,5 +30,22 @@ describe("acceptedRequestOf with manual splits", () => {
     );
 
     expect(request.splits).toHaveLength(1);
+  });
+});
+
+describe("an acceptance carried over a re-analysis", () => {
+  const accepted = { analysisKey: "old", splits: ["944349"], plainRemovals: ["5"], merges: ["6"], twinRemovals: ["7"], pointChoices: [{ oldRef: "944349", pointId: "1", newRef: "9" }] };
+
+  it("should keep the accepted splits and point choices only, for the next analysis", () => {
+    const carried = carriedAcceptanceOf(accepted);
+
+    expect(acceptKeysOf(carried, "new").splits).toEqual(["944349"]);
+    expect(acceptKeysOf(carried, "new").plainRemovals).toEqual([]);
+    expect(pointChoicesOf(carried, "new")).toEqual(accepted.pointChoices);
+  });
+
+  it("should carry nothing when nothing was decided", () => {
+    expect(carriedAcceptanceOf({ ...accepted, splits: [], pointChoices: [] })).toBeNull();
+    expect(carriedAcceptanceOf(null)).toBeNull();
   });
 });

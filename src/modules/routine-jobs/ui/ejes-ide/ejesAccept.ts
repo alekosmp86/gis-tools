@@ -135,8 +135,20 @@ export const NO_IGNORED_CHANGE = (): void => undefined;
 const NO_RENAME_CHOICES: readonly EjesRenamedNameChoice[] = [];
 export const NO_RENAME_CHANGE = (): void => undefined;
 
+/** The analysis key of an acceptance carried over a re-analysis: it applies to the next analysis, which adopts it on its first change. */
+export const CARRIED_ANALYSIS_KEY = "carried";
+
+const isForAnalysis = (acceptance: EjesAcceptance, analysisKey: string): boolean =>
+  acceptance.analysisKey === analysisKey || acceptance.analysisKey === CARRIED_ANALYSIS_KEY;
+
+/** What a re-analysis keeps: the accepted splits and their point choices, so repeating the analysis for a manual edit does not repeat that work. */
+export const carriedAcceptanceOf = (acceptance: EjesAcceptance | null): EjesAcceptance | null =>
+  acceptance === null || (acceptance.splits.length === 0 && acceptance.pointChoices.length === 0)
+    ? null
+    : { ...NO_ACCEPT_KEYS, analysisKey: CARRIED_ANALYSIS_KEY, splits: acceptance.splits, pointChoices: acceptance.pointChoices };
+
 export function acceptKeysOf(acceptance: EjesAcceptance | null, analysisKey: string | undefined): EjesAcceptKeys {
-  if (acceptance === null || analysisKey === undefined || acceptance.analysisKey !== analysisKey) return NO_ACCEPT_KEYS;
+  if (acceptance === null || analysisKey === undefined || !isForAnalysis(acceptance, analysisKey)) return NO_ACCEPT_KEYS;
   return {
     splits: acceptance.splits,
     plainRemovals: acceptance.plainRemovals,
@@ -150,12 +162,12 @@ export function acceptKeysOf(acceptance: EjesAcceptance | null, analysisKey: str
 export const acceptedKeysOfList = (keys: EjesAcceptKeys, list: EjesAcceptList): readonly string[] => keys[list] ?? [];
 
 export function pointChoicesOf(acceptance: EjesAcceptance | null, analysisKey: string | undefined): readonly EjesPointChoiceKey[] {
-  if (acceptance === null || analysisKey === undefined || acceptance.analysisKey !== analysisKey) return NO_POINT_CHOICES;
+  if (acceptance === null || analysisKey === undefined || !isForAnalysis(acceptance, analysisKey)) return NO_POINT_CHOICES;
   return acceptance.pointChoices;
 }
 
 export function renameChoicesOf(acceptance: EjesAcceptance | null, analysisKey: string | undefined): readonly EjesRenamedNameChoice[] {
-  if (acceptance === null || analysisKey === undefined || acceptance.analysisKey !== analysisKey) return NO_RENAME_CHOICES;
+  if (acceptance === null || analysisKey === undefined || !isForAnalysis(acceptance, analysisKey)) return NO_RENAME_CHOICES;
   return acceptance.renamedNames ?? NO_RENAME_CHOICES;
 }
 
@@ -200,6 +212,7 @@ export const choiceCapReached = (choiceCount: number): boolean => choiceCount > 
 /** The acceptance of this analysis, or an empty one when it was made on another analysis. */
 function currentOf(acceptance: EjesAcceptance | null, analysisKey: string): EjesAcceptance {
   if (acceptance !== null && acceptance.analysisKey === analysisKey) return acceptance;
+  if (acceptance !== null && acceptance.analysisKey === CARRIED_ANALYSIS_KEY) return { ...acceptance, analysisKey };
   return { analysisKey, ...NO_ACCEPT_KEYS, pointChoices: NO_POINT_CHOICES };
 }
 

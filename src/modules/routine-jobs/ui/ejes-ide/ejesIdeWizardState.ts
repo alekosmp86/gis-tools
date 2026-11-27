@@ -20,6 +20,7 @@ import type {
 import { trimConnection } from "../shared/connectionProfiles";
 import {
   acceptanceAfter,
+  carriedAcceptanceOf,
   acceptedRequestOf,
   acceptKeysOf,
   ignoredRefsAfter,
@@ -380,7 +381,7 @@ export function ejesWizardReducer(state: EjesWizardState, action: EjesWizardActi
     case "goTo":
       return moveTo(state, action.step);
     case "runStarted":
-      return { ...state, step: EjesStep.RESULT, acceptance: action.dryRun ? null : state.acceptance };
+      return { ...state, step: EjesStep.RESULT, acceptance: action.dryRun ? carriedAcceptanceOf(state.acceptance) : state.acceptance };
     case "reset":
       return initialEjesWizardState();
   }
