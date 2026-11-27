@@ -98,7 +98,7 @@ function pointTargetsOf(
   const points = geometriesOf(features, OUTLINE_ROLE.ACCESS).flatMap((geometry) => (geometry.type === "Point" ? [geometry.coordinates] : [[Number.NaN, Number.NaN]]));
   const oldGeometry = features.find((feature) => feature.role === OUTLINE_ROLE.OLD)?.geometry ?? null;
   const pieces = chosenIndexes.map((index) => newGeometries[index]);
-  const positions: Array<number | null> = mergeMode ? nearestPiecesOf(points, pieces) : pointAssignmentsOf(points, oldGeometry, pieces);
+  const positions: Array<number | null> = mergeMode ? nearestPiecesOf(points, pieces) : pointAssignmentsOf(points, oldGeometry, pieces, true);
   return positions.map((position) => (position === null ? null : (chosenIndexes[position] ?? null)));
 }
 

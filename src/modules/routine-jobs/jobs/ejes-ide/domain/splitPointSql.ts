@@ -85,6 +85,8 @@ export function splitPointCtes(layouts: EjesLayouts): string[] {
       "split_point_base",
       [
         "SELECT k.old_id, k.old_ref, k.point_id, k.near_dist, COALESCE(one.new_ref, k.near_ref) AS new_ref, CASE",
+        `WHEN k.old_id IN (SELECT m.id FROM ${q(MANUAL_CTE.COVER)} AS m) AND (NOT k.has_geom OR k.near_ref IS NULL OR k.near_dist IS NULL) THEN ${reasonLiteral(EJES_POINT_REASON.NO_GEOMETRY)}`,
+        `WHEN k.old_id IN (SELECT m.id FROM ${q(MANUAL_CTE.COVER)} AS m) THEN NULL`,
         "WHEN one.new_ref IS NOT NULL AND one.usual THEN NULL",
         `WHEN one.new_ref IS NOT NULL THEN ${reasonLiteral(EJES_POINT_REASON.AMBIGUOUS)}`,
         `WHEN NOT k.has_geom OR k.near_ref IS NULL OR k.near_dist IS NULL THEN ${reasonLiteral(EJES_POINT_REASON.NO_GEOMETRY)}`,

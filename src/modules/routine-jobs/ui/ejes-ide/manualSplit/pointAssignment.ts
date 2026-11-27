@@ -52,11 +52,16 @@ export function nearestPiecesOf(points: readonly Position[], pieces: readonly Ge
  * REPLACEMENT_POINT_MAX_EXTRA_DISTANCE_M farther than the old section is too far; a one-piece replacement of a very short old section or of
  * a piece more than REPLACEMENT_MAX_GROWTH_RATIO times longer sends every point to review.
  */
-export function pointAssignmentsOf(points: readonly Position[], oldGeometry: Geometry | null, pieces: readonly Geometry[]): Array<number | null> {
+export function pointAssignmentsOf(
+  points: readonly Position[],
+  oldGeometry: Geometry | null,
+  pieces: readonly Geometry[],
+  manual = false
+): Array<number | null> {
   if (pieces.length === 0) return points.map(() => null);
   const oldLength = oldGeometry === null ? 0 : geodesicLengthM(oldGeometry);
   const unusualReplacement =
-    pieces.length === 1 && (oldLength < REPLACEMENT_MIN_OLD_LENGTH_M || geodesicLengthM(pieces[0]) > REPLACEMENT_MAX_GROWTH_RATIO * oldLength);
+    !manual && pieces.length === 1 && (oldLength < REPLACEMENT_MIN_OLD_LENGTH_M || geodesicLengthM(pieces[0]) > REPLACEMENT_MAX_GROWTH_RATIO * oldLength);
   return points.map((point) => {
     if (unusualReplacement) return null;
     const distances = pieces.map((piece) => distanceToLineM(point, piece));
@@ -64,7 +69,7 @@ export function pointAssignmentsOf(points: readonly Position[], oldGeometry: Geo
     if (nearest === null) return null;
     const nearestDistance = distances[nearest] ?? 0;
     const others = distances.filter((distance, index): distance is number => index !== nearest && distance !== null);
-    if (others.length > 0 && Math.min(...others) - nearestDistance < AMBIGUOUS_POINT_GAP_M) return null;
+    if (!manual && others.length > 0 && Math.min(...others) - nearestDistance < AMBIGUOUS_POINT_GAP_M) return null;
     const oldDistance = oldGeometry === null ? null : distanceToLineM(point, oldGeometry);
     if (oldDistance !== null && nearestDistance > oldDistance + REPLACEMENT_POINT_MAX_EXTRA_DISTANCE_M) return null;
     return nearest;
