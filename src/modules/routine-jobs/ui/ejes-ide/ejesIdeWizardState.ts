@@ -254,12 +254,12 @@ export function canLoadNow(state: EjesWizardState, snapshot: EjesRunSnapshot): b
 /** The finished result the accepted keys were made on: its analysis key and its job id. A new analysis is a new job, so it never matches. */
 export const resultKeyOf = (snapshot: EjesRunSnapshot): string => JSON.stringify([snapshot.plan?.analysisKey ?? null, snapshot.jobId ?? null]);
 
-/** A section resolved by hand (manual split or twin pick) is part of that choice: it is never also accepted as a plain removal, twin removal or split of the analysis. */
+/** A section resolved by hand (manual split or twin pick) is part of that choice: it is never also accepted as a plain removal or twin removal. A manual split is accepted as a split, its point choices go with it. */
 export const acceptKeysOfState = (state: EjesWizardState, snapshot: EjesRunSnapshot): EjesAcceptKeys => {
   const keys = acceptKeysOf(state.acceptance, resultKeyOf(snapshot));
   const resolved = new Set([...state.manualSplits.map((split) => split.oldRef), ...state.twinPicks.map((pick) => pick.ref)]);
   const free = (refs: readonly string[]): string[] => refs.filter((ref) => !resolved.has(ref));
-  return { ...keys, splits: free(keys.splits), plainRemovals: free(keys.plainRemovals), twinRemovals: free(keys.twinRemovals) };
+  return { ...keys, plainRemovals: free(keys.plainRemovals), twinRemovals: free(keys.twinRemovals) };
 };
 
 export const pointChoicesOfState = (state: EjesWizardState, snapshot: EjesRunSnapshot): readonly EjesPointChoiceKey[] =>
