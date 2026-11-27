@@ -319,8 +319,10 @@ export const acceptedRequestOf = (
     list.push({ pointId: choice.pointId, newRef: choice.newRef });
     choicesBySplit.set(choice.oldRef, list);
   }
+  const listed = new Set(keys.splits);
+  const manualWithChoices = manualSplits.map((split) => split.oldRef).filter((oldRef) => !listed.has(oldRef) && choicesBySplit.has(oldRef));
   return {
-    splits: keys.splits.map((oldRef) => ({ oldRef, choices: choicesBySplit.get(oldRef) ?? [] })),
+    splits: [...keys.splits, ...manualWithChoices].map((oldRef) => ({ oldRef, choices: choicesBySplit.get(oldRef) ?? [] })),
     plainRemovals: keys.plainRemovals.map((ref) => ({ ref })),
     merges: keys.merges.map((newRef) => ({ newRef })),
     twinRemovals: keys.twinRemovals.map((ref) => ({ ref })),

@@ -262,10 +262,8 @@ export const acceptKeysOfState = (state: EjesWizardState, snapshot: EjesRunSnaps
   return { ...keys, splits: free(keys.splits), plainRemovals: free(keys.plainRemovals), twinRemovals: free(keys.twinRemovals) };
 };
 
-export const pointChoicesOfState = (state: EjesWizardState, snapshot: EjesRunSnapshot): readonly EjesPointChoiceKey[] => {
-  const manual = new Set(state.manualSplits.map((split) => split.oldRef));
-  return pointChoicesOf(state.acceptance, resultKeyOf(snapshot)).filter((choice) => !manual.has(choice.oldRef));
-};
+export const pointChoicesOfState = (state: EjesWizardState, snapshot: EjesRunSnapshot): readonly EjesPointChoiceKey[] =>
+  pointChoicesOf(state.acceptance, resultKeyOf(snapshot));
 
 export const renameChoicesOfState = (state: EjesWizardState, snapshot: EjesRunSnapshot): readonly EjesRenamedNameChoice[] =>
   renameChoicesOf(state.acceptance, resultKeyOf(snapshot));
