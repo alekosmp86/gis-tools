@@ -215,6 +215,7 @@ export const TIPO_VIALIDAD_IDS: Readonly<Record<string, number>> = {
   "PASAJE INTERNO": 21,
   PEATONAL: 11,
   RUTA: 1,
+  SENDA: 15,
   SENDERO: 15,
   VIRTUAL: 19,
 };
