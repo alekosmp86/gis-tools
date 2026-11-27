@@ -89,6 +89,12 @@ export const EjesIdeWizard: React.FC = () => {
   };
 
   const analyzeNow = () => startRun(ejesAnalysisRequestOf(state));
+  const dropIgnoredManualSplits = () => {
+    const ignored = new Set((snapshot.job?.result?.manualSplitsIgnored ?? []).map((split) => split.oldRef));
+    if (ignored.size === 0) return;
+    dispatch({ type: "manualSplitsDropped", oldRefs: [...ignored] });
+    startRun(ejesAnalysisRequestOf({ ...state, manualSplits: state.manualSplits.filter((split) => !ignored.has(split.oldRef)) }));
+  };
 
   const loadNow = () => {
     const request = ejesLoadRequestOf(state, snapshot);
@@ -174,6 +180,7 @@ export const EjesIdeWizard: React.FC = () => {
                 (state.twinPicks.length > 0 || state.manualSplits.length > 0) && !isRunActive && runBlockedReason(state) === null,
               onAnalyzeWithPicks: analyzeNow,
             }}
+            onDropIgnoredManualSplits={dropIgnoredManualSplits}
             onLoad={loadNow}
             onNewRun={newRun}
             onBackToReview={() => dispatch({ type: "goTo", step: EjesStep.REVIEW })}

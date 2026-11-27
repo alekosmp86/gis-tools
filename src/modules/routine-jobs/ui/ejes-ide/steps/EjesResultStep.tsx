@@ -40,6 +40,8 @@ export interface EjesResultStepProps {
   loadBlockedReason?: string | null;
   /** The accept controls of the review lists; shown only on a dry-run report, and absent means read-only. */
   accept?: EjesAcceptView;
+  /** Drops the manual splits the analysis ignored and analyses again; absent hides the button. */
+  onDropIgnoredManualSplits?: () => void;
   onLoad: () => void;
   onNewRun: () => void;
   onBackToReview: () => void;
@@ -114,6 +116,7 @@ export const EjesResultStep: React.FC<EjesResultStepProps> = ({
   canLoad,
   loadBlockedReason = null,
   accept,
+  onDropIgnoredManualSplits,
   onLoad,
   onNewRun,
   onBackToReview,
@@ -151,6 +154,13 @@ export const EjesResultStep: React.FC<EjesResultStepProps> = ({
             </>
           )}
           {!canLoad && loadBlockedReason !== null && <AlertMessage type={AlertType.WARNING} text={loadBlockedReason} />}
+          {!canLoad && onDropIgnoredManualSplits !== undefined && (result?.manualSplitsIgnored.length ?? 0) > 0 && (
+            <div className={styles.actions}>
+              <Button onClick={onDropIgnoredManualSplits}>
+                <span>Quitar las divisiones ignoradas y analizar de nuevo</span>
+              </Button>
+            </div>
+          )}
           {actions}
         </div>
       );

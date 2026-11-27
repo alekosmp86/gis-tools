@@ -93,6 +93,7 @@ export type EjesWizardAction =
   | { type: "next" }
   | { type: "back" }
   | { type: "goTo"; step: EjesStep }
+  | { type: "manualSplitsDropped"; oldRefs: readonly string[] }
   | { type: "runStarted"; dryRun: boolean }
   | { type: "reset" };
 
@@ -380,6 +381,8 @@ export function ejesWizardReducer(state: EjesWizardState, action: EjesWizardActi
       return moveTo(state, stepAfter(state.step, -1));
     case "goTo":
       return moveTo(state, action.step);
+    case "manualSplitsDropped":
+      return { ...state, manualSplits: state.manualSplits.filter((split) => !action.oldRefs.includes(split.oldRef)) };
     case "runStarted":
       return { ...state, step: EjesStep.RESULT, acceptance: action.dryRun ? carriedAcceptanceOf(state.acceptance) : state.acceptance };
     case "reset":
