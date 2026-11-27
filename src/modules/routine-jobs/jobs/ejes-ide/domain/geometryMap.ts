@@ -9,6 +9,8 @@ import {
   MANUAL_CANDIDATES_LIMIT,
   PADRON_COLUMN,
   PIECE_COVER_TOLERANCE_M,
+  RENUMBER_CANDIDATE_DISTANCE_M,
+  RENUMBER_HAUSDORFF_M,
   ROAD_SECTION_COLUMN,
   EJES_STAGING_COLUMN,
   TWIN_PADRON_DISTANCE_M,
@@ -114,9 +116,28 @@ export function departmentOutlineSql(staging: TableLayout, departments: TableLay
   ].join(" ");
 }
 
+function renumberPartnerSql(staging: TableLayout, roadSection: TableLayout): string {
+  const stagingColumn = (logical: string): string => `ks.${physicalColumn(staging, logical)}`;
+  const roadColumn = (logical: string): string => `rp.${physicalColumn(roadSection, logical)}`;
+  const roadGeometry = roadColumn(ROAD_SECTION_COLUMN.GEOMETRY);
+  const roadReference = canonicalTextSql(roadColumn(ROAD_SECTION_COLUMN.REFTRAMO));
+  const roadStreet = canonicalTextSql(roadColumn(ROAD_SECTION_COLUMN.CIRCULATION_WAY));
+  const stagingGeometry = stagingColumn(EJES_STAGING_COLUMN.GEOM);
+  const stagingReference = canonicalTextSql(stagingColumn(EJES_STAGING_COLUMN.REFTRAMO));
+  return [
+    `NOT EXISTS (SELECT 1 FROM ${qualifiedName(roadSection)} AS rp WHERE ${roadStreet} = f.idcalle`,
+    `AND ${roadGeometry} IS NOT NULL AND ST_Length(${roadGeometry}) > 0 AND ST_DWithin(${roadGeometry}, f.geom, ${RENUMBER_CANDIDATE_DISTANCE_M})`,
+    `AND ST_HausdorffDistance(${roadGeometry}, f.geom) < ${RENUMBER_HAUSDORFF_M}`,
+    `AND NOT EXISTS (SELECT 1 FROM ${qualifiedName(staging)} AS ks WHERE ${keptStagingRowSql(stagingGeometry, stagingReference)} AND ${stagingReference} = ${roadReference}))`,
+  ].join(" ");
+}
+
 /**
  * The candidate new sections of a manual split (EJS-22): the kept staging sections within `$2` metres of the old section `$1`, one row
- * per `reftramo` that carto does not hold yet, nearest first, at most MANUAL_CANDIDATES_LIMIT. The bounding box filter (`&&`) and
+ * per `reftramo` that carto does not hold yet, nearest first, at most MANUAL_CANDIDATES_LIMIT. Hidden: a `reftramo` whose kept rows have
+ * more than one geometry, and a renumber pair (`renumberPartnerSql`). These are an approximation of the analysis' availability: the modal
+ * can be stricter than the analysis when a new ref is claimed by several old sections (exact shared rule: step 3 of
+ * docs/specifications/ROUTINE_JOBS_EJES_IDE_MANUAL_SPLIT_BORDER_PLAN.md). The bounding box filter (`&&`) and
  * `ST_DWithin` use the staging geometry index; the same street only unless `otherStreets`. The figures are the side panel's: the
  * candidate's length, its metres within PIECE_COVER_TOLERANCE_M of the old section, the old section's covered metres and percent, the distance.
  */
@@ -145,7 +166,7 @@ export function candidateSectionsSql(staging: TableLayout, roadSection: TableLay
     "),",
     "fresh AS (SELECT n.ref, min(n.idcalle) AS idcalle, min(n.name) AS name, string_agg(DISTINCT n.localidad, ', ') AS localities, (array_agg(n.geom))[1] AS geom",
     `FROM near AS n LEFT JOIN (SELECT DISTINCT ${roadReference} AS ref FROM ${qualifiedName(roadSection)} AS x WHERE ${roadReference} IN (SELECT ref FROM near)) AS c ON c.ref = n.ref`,
-    "WHERE c.ref IS NULL GROUP BY n.ref)",
+    "WHERE c.ref IS NULL GROUP BY n.ref HAVING count(DISTINCT ST_AsEWKB(n.geom)) = 1)",
     "SELECT f.ref, f.idcalle, f.name, f.localities,",
     `ROUND(ST_Length(f.geom)::numeric, 1)::float8 AS length,`,
     `ROUND(ST_Length(ST_Intersection(f.geom, ST_Buffer(o.geom, ${tolerance})))::numeric, 1)::float8 AS near_length,`,
@@ -153,7 +174,7 @@ export function candidateSectionsSql(staging: TableLayout, roadSection: TableLay
     `ROUND((100 * ${oldCovered} / NULLIF(ST_Length(o.geom), 0))::numeric, 1)::float8 AS covered_percent,`,
     `ROUND(ST_Distance(f.geom, o.geom)::numeric, 1)::float8 AS distance,`,
     `${outlineGeoJsonSql(`ST_SetSRID(f.geom, ${EJES_SRID})`)} AS geojson`,
-    `FROM fresh AS f CROSS JOIN old AS o ORDER BY distance, f.ref LIMIT ${MANUAL_CANDIDATES_LIMIT}`,
+    `FROM fresh AS f CROSS JOIN old AS o WHERE ${renumberPartnerSql(staging, roadSection)} ORDER BY distance, f.ref LIMIT ${MANUAL_CANDIDATES_LIMIT}`,
   ]
     .filter((part) => part !== "")
     .join(" ");
