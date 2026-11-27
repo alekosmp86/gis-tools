@@ -225,6 +225,7 @@ export function ejesSplitPointsBaseOf(state: EjesWizardState, jobId: string | un
 
 const IGNORED_REASON_TEXT: Record<ManualSplitReason, string> = {
   [MANUAL_SPLIT_REASON.NOT_REMOVED]: "el tramo viejo no se quita: sigue en el archivo o se renumera",
+  [MANUAL_SPLIT_REASON.PIECE_CHANGED]: "alguna pieza ya está en carto con otra geometría",
   [MANUAL_SPLIT_REASON.PIECE_UNAVAILABLE]: "alguna pieza no está disponible: no es nueva, tiene varias copias o se renumera",
 };
 

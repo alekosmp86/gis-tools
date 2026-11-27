@@ -291,6 +291,7 @@ export const MANUAL_SPLIT_PIECES_LIMIT = 50;
 export const INVALID_MANUAL_SPLIT_REFS_LIMIT = 5;
 export const MANUAL_SPLIT_REASON = {
   NOT_REMOVED: "not_removed",
+  PIECE_CHANGED: "piece_changed",
   PIECE_UNAVAILABLE: "piece_unavailable",
 } as const;
 export type ManualSplitReason = (typeof MANUAL_SPLIT_REASON)[keyof typeof MANUAL_SPLIT_REASON];

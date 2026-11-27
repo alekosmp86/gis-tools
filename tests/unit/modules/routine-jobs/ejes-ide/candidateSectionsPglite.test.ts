@@ -139,7 +139,7 @@ describe("ejes-ide manual split candidates against PostgreSQL (candidateSections
     expect(refs).toEqual(["1041119"]);
   });
 
-  it("should return a new section whose renumber-looking carto partner is still in staging", async () => {
+  it("should hide a new section that duplicates a carto section still in staging, the analysis keeps the carto one as the twin winner", async () => {
     await insertCartoSection(database, 900, 10, "0:10");
     await insertCartoSection(database, 800, 10, "5:12");
     await insertStagingRow(database, "800", "10", "5:12");
@@ -147,7 +147,7 @@ describe("ejes-ide manual split candidates against PostgreSQL (candidateSections
 
     const refs = await candidateRefsOf(database);
 
-    expect(refs).toEqual(["801"]);
+    expect(refs).toEqual([]);
   });
 
   it("should return a new section when its only renumber-looking carto partner has zero length", async () => {
@@ -159,5 +159,107 @@ describe("ejes-ide manual split candidates against PostgreSQL (candidateSections
     const refs = await candidateRefsOf(database);
 
     expect(refs).toEqual(["601"]);
+  });
+
+  describe("geometric twin losers (geoTwinLoserSql)", () => {
+    beforeEach(async () => {
+      await insertCartoSection(database, 900, 10, "0:10");
+    });
+
+    it("should hide the higher-ref twin when a lower-ref kept twin with one copy exists", async () => {
+      await insertStagingRow(database, "901", "10", "5:12");
+      await insertStagingRow(database, "902", "10", "5:12");
+
+      const refs = await candidateRefsOf(database);
+
+      expect(refs).not.toContain("902");
+      expect(refs).toEqual(["901"]);
+    });
+
+    it("should show the lower-ref twin when a higher-ref kept twin with one copy exists, whatever the insertion order", async () => {
+      await insertStagingRow(database, "902", "10", "5:12");
+      await insertStagingRow(database, "901", "10", "5:12");
+
+      const refs = await candidateRefsOf(database);
+
+      expect(refs).toContain("901");
+      expect(refs).toEqual(["901"]);
+    });
+
+    it("should hide a higher-ref candidate when its lower-ref twin is in carto", async () => {
+      await insertCartoSection(database, 700, 10, "5:12");
+      await insertStagingRow(database, "700", "10", "5:12");
+      await insertStagingRow(database, "901", "10", "5:12");
+
+      const refs = await candidateRefsOf(database);
+
+      expect(refs).toEqual([]);
+    });
+
+    it("should hide a lower-ref candidate when its higher-ref twin is in carto, regardless of ref order", async () => {
+      await insertCartoSection(database, 950, 10, "5:12");
+      await insertStagingRow(database, "950", "10", "5:12");
+      await insertStagingRow(database, "901", "10", "5:12");
+
+      const refs = await candidateRefsOf(database);
+
+      expect(refs).toEqual([]);
+    });
+
+    it("should show a candidate whose carto-held twin lies 1 m away, since it is not a geometric twin", async () => {
+      await insertCartoSection(database, 950, 10, "6:12");
+      await insertStagingRow(database, "950", "10", "6:12");
+      await insertStagingRow(database, "901", "10", "5:12");
+
+      const refs = await candidateRefsOf(database);
+
+      expect(refs).toEqual(["901"]);
+    });
+
+    it("should show both refs when the twin has two kept copies, since the twin never hides", async () => {
+      await insertStagingRow(database, "800", "10", "5:12");
+      await insertStagingRow(database, "800", "10", "5:12");
+      await insertStagingRow(database, "901", "10", "5:12");
+
+      const refs = await candidateRefsOf(database);
+
+      expect(refs).toEqual(["800", "901"]);
+    });
+
+    it("should show a candidate whose lower-ref twin is on another street", async () => {
+      await insertStagingRow(database, "800", "11", "5:12");
+      await insertStagingRow(database, "901", "10", "5:12");
+
+      const refs = await candidateRefsOf(database);
+
+      expect(refs).toEqual(["901"]);
+    });
+
+    it("should show both refs when their geometries differ by a Hausdorff distance of exactly the tolerance", async () => {
+      await insertStagingRow(database, "800", "10", "5.5:12.5");
+      await insertStagingRow(database, "901", "10", "5:12");
+
+      const refs = await candidateRefsOf(database);
+
+      expect(refs).toEqual(["800", "901"]);
+    });
+
+    it("should hide the higher-ref candidate when the twin's Hausdorff distance is just under the tolerance", async () => {
+      await insertStagingRow(database, "800", "10", "5.4:12.4");
+      await insertStagingRow(database, "901", "10", "5:12");
+
+      const refs = await candidateRefsOf(database);
+
+      expect(refs).toEqual(["800"]);
+    });
+
+    it("should show both refs when the twin differs in geometry beyond the tolerance", async () => {
+      await insertStagingRow(database, "800", "10", "6:12");
+      await insertStagingRow(database, "901", "10", "5:12");
+
+      const refs = await candidateRefsOf(database);
+
+      expect(refs).toEqual(["800", "901"]);
+    });
   });
 });

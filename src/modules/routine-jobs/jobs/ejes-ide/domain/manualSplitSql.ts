@@ -27,8 +27,8 @@ export const manualSplitsValuesCte = (groups: readonly EjesManualSplit[]): strin
 
 /**
  * The manual splits the analysis applies (EJS-22). A group applies when its old `reftramo` is a removed section that is not renumbered
- * (`removed_rest`) and every listed piece is an available new section (`new_rest`, one kept copy); otherwise the whole group is ignored
- * (`manual_groups`). An applied group forces its old section to exactly its listed pieces: `manual_cover` is one row per such section, with
+ * (`removed_rest`) and every listed piece is available (`manual_available`: a new section in `new_rest`, or an unchanged one in carto; one
+ * kept copy); otherwise the whole group is ignored (`manual_groups`), as `piece_changed` when a listed piece is in carto with another geometry. An applied group forces its old section to exactly its listed pieces: `manual_cover` is one row per such section, with
  * the lengths read from the geometries, and it replaces the automatic row of that section in `splits`. Every hold of the splits applies to it.
  */
 export function manualSplitCtes(): string[] {
@@ -40,13 +40,19 @@ export function manualSplitCtes(): string[] {
     ),
     cte(
       MANUAL_CTE.AVAILABLE,
-      `SELECT m.old_ref, m.new_ref, n.geom FROM ${q(MANUAL_SPLITS_CTE)} AS m JOIN ${q("new_rest")} AS n ON n.ref = m.new_ref JOIN ${q("single_copy_refs")} AS k ON k.ref = m.new_ref`
+      [
+        `SELECT m.old_ref, m.new_ref, n.geom FROM ${q(MANUAL_SPLITS_CTE)} AS m JOIN ${q("new_rest")} AS n ON n.ref = m.new_ref JOIN ${q("single_copy_refs")} AS k ON k.ref = m.new_ref`,
+        "UNION ALL",
+        `SELECT m.old_ref, m.new_ref, c.geom FROM ${q(MANUAL_SPLITS_CTE)} AS m JOIN ${q("classified")} AS c ON c.ref = m.new_ref JOIN ${q("single_copy_refs")} AS k ON k.ref = m.new_ref JOIN ${q("cur_rows")} AS w ON w.ref = m.new_ref AND w.rows = 1`,
+        "WHERE NOT c.is_new AND NOT c.geom_changed",
+      ].join(" ")
     ),
     cte(
       MANUAL_CTE.GROUPS,
       [
         "SELECT g.old_ref, (o.ref IS NOT NULL AND COALESCE(a.available, 0) = g.listed) AS valid, CASE",
         `WHEN o.ref IS NULL THEN '${MANUAL_SPLIT_REASON.NOT_REMOVED}'`,
+        `WHEN COALESCE(a.available, 0) <> g.listed AND EXISTS (SELECT 1 FROM ${q(MANUAL_SPLITS_CTE)} AS m JOIN ${q("classified")} AS c ON c.ref = m.new_ref WHERE m.old_ref = g.old_ref AND NOT c.is_new AND c.geom_changed) THEN '${MANUAL_SPLIT_REASON.PIECE_CHANGED}'`,
         `WHEN COALESCE(a.available, 0) <> g.listed THEN '${MANUAL_SPLIT_REASON.PIECE_UNAVAILABLE}'`,
         "END AS reason",
         `FROM (SELECT m.old_ref, count(*) AS listed FROM ${q(MANUAL_SPLITS_CTE)} AS m GROUP BY m.old_ref) AS g`,

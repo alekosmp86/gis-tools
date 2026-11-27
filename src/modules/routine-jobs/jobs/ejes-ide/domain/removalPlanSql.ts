@@ -91,13 +91,15 @@ export function buildPlainPlanSql(): string {
 
 /**
  * The copies of the pieces of splits and of the new `reftramo`s of merges that are not applied are held: they are not inserted, so no
- * section, master or way is created for them. Runs after the plans, which count the copies of each new `reftramo`.
+ * section, master or way is created for them. Runs after the plans, which count the copies of each new `reftramo`. A held `reftramo` that
+ * already has an existing section keeps its copy: `ej_pair` and `ej_state` already name that section, so its copy must stay paired.
  */
 export const buildHoldGroupCopiesSql = (): string =>
   [
     `DELETE FROM ${tmp(LOAD_TEMP.COPY)} AS c WHERE`,
-    `c.ref IN (SELECT s.new_ref FROM ${tmp(LOAD_TEMP.SPLIT)} AS s JOIN ${tmp(LOAD_TEMP.SPLIT_PLAN)} AS sp ON sp.old_id = s.old_id WHERE sp.reason IS NOT NULL)`,
-    `OR c.ref IN (SELECT p.new_ref FROM ${tmp(LOAD_TEMP.MERGE_PLAN)} AS p WHERE p.reason IS NOT NULL)`,
+    `(c.ref IN (SELECT s.new_ref FROM ${tmp(LOAD_TEMP.SPLIT)} AS s JOIN ${tmp(LOAD_TEMP.SPLIT_PLAN)} AS sp ON sp.old_id = s.old_id WHERE sp.reason IS NOT NULL)`,
+    `OR c.ref IN (SELECT p.new_ref FROM ${tmp(LOAD_TEMP.MERGE_PLAN)} AS p WHERE p.reason IS NOT NULL))`,
+    `AND NOT EXISTS (SELECT 1 FROM ${tmp(LOAD_TEMP.EXIST)} AS e WHERE e.ref = c.ref)`,
   ].join(" ");
 
 /**

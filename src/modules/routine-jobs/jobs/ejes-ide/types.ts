@@ -338,7 +338,7 @@ export interface EjesRenumberDroppedRow {
   points: number;
 }
 
-/** A manual split the analysis ignores (EJS-23): its old `reftramo` and why (`not_removed` or `piece_unavailable`). */
+/** A manual split the analysis ignores (EJS-23): its old `reftramo` and why (`not_removed`, `piece_changed` or `piece_unavailable`). */
 export interface EjesManualSplitIgnored {
   oldRef: string;
   reason: ManualSplitReason;

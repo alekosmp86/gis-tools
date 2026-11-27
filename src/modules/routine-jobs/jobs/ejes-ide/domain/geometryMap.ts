@@ -5,6 +5,7 @@ import {
   ADDRESS_COLUMN,
   DEPARTMENTS_COLUMN,
   EJES_SRID,
+  GEO_TWIN_TOLERANCE_M,
   LOCALITIES_COLUMN,
   MANUAL_CANDIDATES_LIMIT,
   PADRON_COLUMN,
@@ -133,10 +134,37 @@ function renumberPartnerSql(staging: TableLayout, roadSection: TableLayout): str
 }
 
 /**
+ * A geometric twin loser (`f`, the fresh candidate): another kept staging row `ks` with the same idcalle, a different reftramo, the only kept
+ * copy of its reftramo, and a geometry within GEO_TWIN_TOLERANCE_M of `f`, wins when its reftramo is in carto or is lower. Approximates the
+ * ranking of geoTwinSql (points first, then in carto, then the lowest reftramo) by ignoring the access points.
+ */
+function geoTwinLoserSql(staging: TableLayout, roadSection: TableLayout): string {
+  const stagingColumn = (logical: string): string => `ks.${physicalColumn(staging, logical)}`;
+  const copyColumn = (logical: string): string => `kc.${physicalColumn(staging, logical)}`;
+  const roadColumn = (logical: string): string => `rp.${physicalColumn(roadSection, logical)}`;
+  const stagingGeometry = stagingColumn(EJES_STAGING_COLUMN.GEOM);
+  const stagingReference = canonicalTextSql(stagingColumn(EJES_STAGING_COLUMN.REFTRAMO));
+  const stagingStreet = canonicalTextSql(stagingColumn(EJES_STAGING_COLUMN.IDCALLE));
+  const copyGeometry = copyColumn(EJES_STAGING_COLUMN.GEOM);
+  const copyReference = canonicalTextSql(copyColumn(EJES_STAGING_COLUMN.REFTRAMO));
+  const roadReference = canonicalTextSql(roadColumn(ROAD_SECTION_COLUMN.REFTRAMO));
+  return [
+    `NOT EXISTS (SELECT 1 FROM ${qualifiedName(staging)} AS ks WHERE ${stagingStreet} = f.idcalle AND ${stagingReference} <> f.ref`,
+    `AND ${stagingGeometry} && ST_Expand(f.geom, ${GEO_TWIN_TOLERANCE_M}) AND ST_DWithin(${stagingGeometry}, f.geom, ${GEO_TWIN_TOLERANCE_M})`,
+    `AND ST_HausdorffDistance(${stagingGeometry}, f.geom) < ${GEO_TWIN_TOLERANCE_M}`,
+    `AND ${keptStagingRowSql(stagingGeometry, stagingReference)}`,
+    `AND (SELECT count(*) FROM ${qualifiedName(staging)} AS kc WHERE ${keptStagingRowSql(copyGeometry, copyReference)} AND ${copyReference} = ${stagingReference}) = 1`,
+    `AND (EXISTS (SELECT 1 FROM ${qualifiedName(roadSection)} AS rp WHERE ${roadReference} = ${stagingReference})`,
+    `OR CAST(${stagingReference} AS numeric) < CAST(f.ref AS numeric)))`,
+  ].join(" ");
+}
+
+/**
  * The candidate new sections of a manual split (EJS-22): the kept staging sections within `$2` metres of the old section `$1`, one row
  * per `reftramo` that carto does not hold yet, nearest first, at most MANUAL_CANDIDATES_LIMIT. Hidden: a `reftramo` whose kept rows have
- * more than one geometry, and a renumber pair (`renumberPartnerSql`). These are an approximation of the analysis' availability: the modal
- * can be stricter than the analysis when a new ref is claimed by several old sections (exact shared rule: step 3 of
+ * more than one geometry, a renumber pair (`renumberPartnerSql`), and a geometric twin loser (`geoTwinLoserSql`). The twin test approximates
+ * the analysis ranking (geoTwinSql) by ignoring access points, which the modal does not count for candidates. These are an approximation of
+ * the analysis' availability: the modal can be stricter than the analysis when a new ref is claimed by several old sections (exact shared rule: step 3 of
  * docs/specifications/ROUTINE_JOBS_EJES_IDE_MANUAL_SPLIT_BORDER_PLAN.md). The bounding box filter (`&&`) and
  * `ST_DWithin` use the staging geometry index; the same street only unless `otherStreets`. The figures are the side panel's: the
  * candidate's length, its metres within PIECE_COVER_TOLERANCE_M of the old section, the old section's covered metres and percent, the distance.
@@ -174,7 +202,7 @@ export function candidateSectionsSql(staging: TableLayout, roadSection: TableLay
     `ROUND((100 * ${oldCovered} / NULLIF(ST_Length(o.geom), 0))::numeric, 1)::float8 AS covered_percent,`,
     `ROUND(ST_Distance(f.geom, o.geom)::numeric, 1)::float8 AS distance,`,
     `${outlineGeoJsonSql(`ST_SetSRID(f.geom, ${EJES_SRID})`)} AS geojson`,
-    `FROM fresh AS f CROSS JOIN old AS o WHERE ${renumberPartnerSql(staging, roadSection)} ORDER BY distance, f.ref LIMIT ${MANUAL_CANDIDATES_LIMIT}`,
+    `FROM fresh AS f CROSS JOIN old AS o WHERE ${renumberPartnerSql(staging, roadSection)} AND ${geoTwinLoserSql(staging, roadSection)} ORDER BY distance, f.ref LIMIT ${MANUAL_CANDIDATES_LIMIT}`,
   ]
     .filter((part) => part !== "")
     .join(" ");

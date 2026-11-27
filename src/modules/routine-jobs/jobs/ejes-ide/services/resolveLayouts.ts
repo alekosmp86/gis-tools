@@ -98,7 +98,7 @@ export async function resolveEjesLayouts(session: CatalogQuerySession, params: E
   throwIfIssues(entries.flatMap(([role, resolved]) => [...resolved.issues, ...(isDeferredGeometry(role) ? [] : geometryIssuesOf(role, resolved))]));
   const addressIssues = entries.flatMap(([role, resolved]) => (isDeferredGeometry(role) ? geometryIssuesOf(role, resolved) : []));
   const resolvedLayouts = Object.fromEntries(entries.map(([role, resolved]) => [role, resolved.layout])) as EjesLayouts;
-  const layouts = params.department ? scopedLayoutsOf(resolvedLayouts, params.department) : resolvedLayouts;
+  const layouts = params.department ? scopedLayoutsOf(resolvedLayouts, params.department, manualSplitRefsOf(params)) : resolvedLayouts;
   if (params.department) await assertDepartmentScope(session, layouts, params.department);
   const writeTargets: WritableTargetLayout[] = [];
   for (const [role, resolved] of entries) {
@@ -117,12 +117,18 @@ const departmentPolygonSql = (departments: TableLayout, department: string): str
     `WHERE upper(btrim(d.${physicalColumn(departments, DEPARTMENTS_COLUMN.NAME)}::text)) = ${literal(department.toUpperCase())})`,
   ].join(" ");
 
+/** The `oldRef` and `newRef` of every manual split of the run, once each: they are in scope whatever their department. */
+const manualSplitRefsOf = (params: EjesParams): string[] => [
+  ...new Set((params.accepted?.manualSplits ?? []).flatMap((split) => [split.oldRef, ...split.newRefs])),
+];
+
 /**
  * The department scope of a run, by reference: a `reftramo` is in scope when its staging row or its road section has its geometry centre
- * inside the polygon of the department. Both tables are then read for the in-scope references only, so a section and its staging row are
- * always on the same side, a duplicated `reftramo` is read whole, and a row without a geometry follows its reference.
+ * inside the polygon of the department, or when it is one of `extraRefs` (the references of the manual splits). Both tables are then read
+ * for the in-scope references only, so a section and its staging row are always on the same side, a duplicated `reftramo` is read whole,
+ * and a row without a geometry follows its reference.
  */
-function scopedLayoutsOf(layouts: EjesLayouts, department: string): EjesLayouts {
+function scopedLayoutsOf(layouts: EjesLayouts, department: string, extraRefs: readonly string[]): EjesLayouts {
   const polygon = departmentPolygonSql(layouts[EJES_TABLE_ROLE.DEPARTMENTS], department);
   const staging = layouts[EJES_TABLE_ROLE.STAGING];
   const section = layouts[EJES_TABLE_ROLE.ROAD_SECTION];
@@ -133,8 +139,9 @@ function scopedLayoutsOf(layouts: EjesLayouts, department: string): EjesLayouts 
   const inside = (geometry: string): string => `${geometry} && ${polygon} AND ST_Intersects(${polygon}, ${centreOf(geometry)})`;
   const scopeRefs = [
     `(SELECT ${stagingRef} FROM ${qualifiedName(staging)} AS ss WHERE ${inside(stagingGeometry)}`,
-    `UNION SELECT ${sectionRef} FROM ${qualifiedName(section)} AS rr WHERE ${inside(sectionGeometry)})`,
-  ].join(" ");
+    `UNION SELECT ${sectionRef} FROM ${qualifiedName(section)} AS rr WHERE ${inside(sectionGeometry)}`,
+    ...extraRefs.map((ref) => `UNION SELECT ${canonicalTextSql(literal(ref))}`),
+  ].join(" ") + ")";
   const scopeOf = (layout: TableLayout, logical: string): TableLayout => ({
     ...layout,
     scopeWhere: `${canonicalTextSql(physicalColumn(layout, logical))} IN ${scopeRefs}`,
