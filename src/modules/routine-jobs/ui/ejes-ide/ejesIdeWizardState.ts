@@ -1,4 +1,12 @@
-import { EJES_DEFAULT_TABLES, EJES_ROLES, EJES_TABLE_ROLE, type EjesDepartment, type EjesTableRole } from "../../jobs/ejes-ide/constants";
+import {
+  EJES_DEFAULT_TABLES,
+  EJES_ROLES,
+  EJES_TABLE_ROLE,
+  MANUAL_SPLIT_REASON,
+  type EjesDepartment,
+  type EjesTableRole,
+  type ManualSplitReason,
+} from "../../jobs/ejes-ide/constants";
 import { summaryOf } from "../../jobs/ejes-ide/domain/loadMapping";
 import type { EjesManualSplit, EjesTwinPick } from "../../jobs/ejes-ide/types";
 import { connectionBlockingReason, type ConnectionField } from "../shared/wizardConnection";
@@ -215,16 +223,23 @@ export function ejesSplitPointsBaseOf(state: EjesWizardState, jobId: string | un
   };
 }
 
+const IGNORED_REASON_TEXT: Record<ManualSplitReason, string> = {
+  [MANUAL_SPLIT_REASON.NOT_REMOVED]: "el tramo viejo no se quita: sigue en el archivo o se renumera",
+  [MANUAL_SPLIT_REASON.PIECE_UNAVAILABLE]: "alguna pieza no está disponible: no es nueva, tiene varias copias o se renumera",
+};
+
 /** Why "Cargar ahora" is not offered for a finished analysis; null when it is or when no dry run finished. */
 export function loadBlockedReasonOf(state: EjesWizardState, snapshot: EjesRunSnapshot): string | null {
   const result = snapshot.job?.result;
   if (snapshot.phase !== RunPhase.DONE || result === undefined || snapshot.plan?.dryRun !== true) return null;
   if (result.blockers.length > 0) return "El análisis tiene bloqueos: revise la lista de bloqueos del informe.";
-  if (result.counts.manualSplitsIgnored > 0)
-    return `${result.counts.manualSplitsIgnored} división(es) manual(es) se ignoraron: quítelas o corríjalas y analice de nuevo.`;
+  if (result.counts.manualSplitsIgnored > 0) {
+    const detail = result.manualSplitsIgnored.map((split) => `${split.oldRef} (${IGNORED_REASON_TEXT[split.reason]})`).join(", ");
+    return `${result.counts.manualSplitsIgnored} división(es) manual(es) se ignoraron: ${detail}. Quítelas o corríjalas y analice de nuevo.`;
+  }
   if (state.connection.password === "") return "Falta la contraseña de la conexión: escríbala en el paso Conexión y analice de nuevo.";
-  if (snapshot.plan.analysisKey !== ejesAnalysisKeyOf(toEjesStartRequest(state, { dryRun: true })))
-    return "Este análisis no corresponde a la conexión, tablas o departamento actuales: analice de nuevo.";
+  if (snapshot.plan.analysisKey !== ejesAnalysisKeyOf(ejesAnalysisRequestOf(state)))
+    return "Este análisis no incluye sus elecciones actuales (twin picks, divisiones manuales) o no corresponde a la conexión, tablas o departamento: pulse «Analizar con mis elecciones».";
   return null;
 }
 
@@ -238,11 +253,18 @@ export function canLoadNow(state: EjesWizardState, snapshot: EjesRunSnapshot): b
 /** The finished result the accepted keys were made on: its analysis key and its job id. A new analysis is a new job, so it never matches. */
 export const resultKeyOf = (snapshot: EjesRunSnapshot): string => JSON.stringify([snapshot.plan?.analysisKey ?? null, snapshot.jobId ?? null]);
 
-export const acceptKeysOfState = (state: EjesWizardState, snapshot: EjesRunSnapshot): EjesAcceptKeys =>
-  acceptKeysOf(state.acceptance, resultKeyOf(snapshot));
+/** A section resolved by hand (manual split or twin pick) is part of that choice: it is never also accepted as a plain removal, twin removal or split of the analysis. */
+export const acceptKeysOfState = (state: EjesWizardState, snapshot: EjesRunSnapshot): EjesAcceptKeys => {
+  const keys = acceptKeysOf(state.acceptance, resultKeyOf(snapshot));
+  const resolved = new Set([...state.manualSplits.map((split) => split.oldRef), ...state.twinPicks.map((pick) => pick.ref)]);
+  const free = (refs: readonly string[]): string[] => refs.filter((ref) => !resolved.has(ref));
+  return { ...keys, splits: free(keys.splits), plainRemovals: free(keys.plainRemovals), twinRemovals: free(keys.twinRemovals) };
+};
 
-export const pointChoicesOfState = (state: EjesWizardState, snapshot: EjesRunSnapshot): readonly EjesPointChoiceKey[] =>
-  pointChoicesOf(state.acceptance, resultKeyOf(snapshot));
+export const pointChoicesOfState = (state: EjesWizardState, snapshot: EjesRunSnapshot): readonly EjesPointChoiceKey[] => {
+  const manual = new Set(state.manualSplits.map((split) => split.oldRef));
+  return pointChoicesOf(state.acceptance, resultKeyOf(snapshot)).filter((choice) => !manual.has(choice.oldRef));
+};
 
 export const renameChoicesOfState = (state: EjesWizardState, snapshot: EjesRunSnapshot): readonly EjesRenamedNameChoice[] =>
   renameChoicesOf(state.acceptance, resultKeyOf(snapshot));
@@ -313,11 +335,6 @@ function manualSplitIgnoredChangedOf(state: EjesWizardState, change: EjesIgnored
   return { ...state, manualSplits, ignoredRefs: ignoredRefsAfter(state.ignoredRefs, change) };
 }
 
-function withoutSplitAcceptance(state: EjesWizardState): EjesWizardState {
-  if (state.acceptance === null) return state;
-  return { ...state, acceptance: { ...state.acceptance, splits: [], pointChoices: [] } };
-}
-
 function connectionReducer(state: EjesWizardState, field: ConnectionField, value: string): EjesWizardState {
   const connection = { ...state.connection, [field]: value };
   if (field === "password") return { ...state, connection };
@@ -352,11 +369,11 @@ export function ejesWizardReducer(state: EjesWizardState, action: EjesWizardActi
         acceptance: renameChoiceAfter(state.acceptance, action.analysisKey, { idcalle: action.idcalle, name: action.name }),
       };
     case "twinPickChanged":
-      return withoutSplitAcceptance({ ...state, twinPicks: twinPicksAfter(state.twinPicks, action.change) });
+      return { ...state, twinPicks: twinPicksAfter(state.twinPicks, action.change) };
     case "manualSplitChanged":
-      return withoutSplitAcceptance(manualSplitChangedOf(state, action.change));
+      return manualSplitChangedOf(state, action.change);
     case "manualSplitIgnoredChanged":
-      return withoutSplitAcceptance(manualSplitIgnoredChangedOf(state, action.change));
+      return manualSplitIgnoredChangedOf(state, action.change);
     case "next":
       return canContinue(state) ? moveTo(state, stepAfter(state.step, 1)) : state;
     case "back":

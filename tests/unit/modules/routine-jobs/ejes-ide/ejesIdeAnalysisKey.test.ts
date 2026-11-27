@@ -9,11 +9,16 @@ const base = {
 };
 
 describe("ejesAnalysisKeyOf", () => {
-  it("should change with the department", () => {
-    expect(ejesAnalysisKeyOf({ ...base, department: "SALTO" })).not.toBe(ejesAnalysisKeyOf(base));
+  it("should change when a manual split is added, so the analysis has to be repeated", () => {
+    const before = ejesAnalysisKeyOf({ ...base, accepted: { twinPicks: [], manualSplits: [] } });
+    const after = ejesAnalysisKeyOf({ ...base, accepted: { twinPicks: [], manualSplits: [{ oldRef: "479296", newRefs: ["1041812"] }] } });
+
+    expect(after).not.toBe(before);
   });
 
-  it("should stay the same for the same inputs", () => {
-    expect(ejesAnalysisKeyOf(base)).toBe(ejesAnalysisKeyOf({ ...base }));
+  it("should stay the same for the same picks and splits", () => {
+    const accepted = { twinPicks: [], manualSplits: [{ oldRef: "479296", newRefs: ["1041812"] }] };
+
+    expect(ejesAnalysisKeyOf({ ...base, accepted })).toBe(ejesAnalysisKeyOf({ ...base, accepted }));
   });
 });

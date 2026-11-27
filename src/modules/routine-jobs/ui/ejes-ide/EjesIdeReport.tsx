@@ -12,6 +12,10 @@ import { buildEjesReportView, scopeBannersOf } from "./ejesIdeReportView";
 import { EjesReportLists } from "./EjesReportLists";
 import { EjesSummaryStrip } from "./EjesSummaryStrip";
 import { TwinPicksPanel } from "./TwinPicksPanel";
+import { RefreshCw } from "lucide-react";
+import { Button } from "@/ui-kit/components/ui/Button";
+import acceptStyles from "./EjesAccept.module.css";
+import { EJES_TWIN_PICK_TEXT } from "./ejesTwinPickTexts";
 import { ManualSplitModal } from "./manualSplit/ManualSplitModal";
 import { KpiCards, OutcomeBanners, SectionTitle, TimingsSection } from "../shared/ReportParts";
 import sharedStyles from "../shared/ReportShared.module.css";
@@ -84,6 +88,16 @@ export const EjesIdeReport: React.FC<EjesIdeReportProps> = ({ result, department
           onAnalyze={accept.onAnalyzeWithPicks}
           onRemove={(ref) => accept.onTwinPickChange({ ref, copy: null })}
         />
+      )}
+      {accept !== undefined && accept.manualSplits.length > 0 && result.twinUndecided.length === 0 && accept.twinPicks.length === 0 && (
+        <div className={acceptStyles.toolbar}>
+          <div className={acceptStyles.actions}>
+            <Button onClick={accept.onAnalyzeWithPicks} disabled={!accept.canAnalyzeWithPicks}>
+              <RefreshCw size={15} />
+              <span>{EJES_TWIN_PICK_TEXT.ANALYZE}</span>
+            </Button>
+          </div>
+        </div>
       )}
       <EjesReportLists
         result={result}
