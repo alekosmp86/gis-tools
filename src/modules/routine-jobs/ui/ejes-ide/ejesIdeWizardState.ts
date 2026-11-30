@@ -8,6 +8,7 @@ import {
   type ManualSplitReason,
 } from "../../jobs/ejes-ide/constants";
 import { summaryOf } from "../../jobs/ejes-ide/domain/loadMapping";
+import { DETAIL_LIST_LIMIT } from "../../jobs/shared/limits";
 import type { EjesManualSplit, EjesTwinPick } from "../../jobs/ejes-ide/types";
 import { connectionBlockingReason, type ConnectionField } from "../shared/wizardConnection";
 import type { ClientConnection } from "../shared/clientTypes";
@@ -257,15 +258,28 @@ export function canLoadNow(state: EjesWizardState, snapshot: EjesRunSnapshot): b
 export const resultKeyOf = (snapshot: EjesRunSnapshot): string => JSON.stringify([snapshot.plan?.analysisKey ?? null, snapshot.jobId ?? null]);
 
 /** A section resolved by hand (manual split or twin pick) is part of that choice: it is never also accepted as a plain removal or twin removal. A manual split is accepted as a split, its point choices go with it. */
+/** The old `reftramo`s of the splits and merges this analysis lists; null when the list is cut at its limit, so nothing can be told to be missing. */
+const splitRefsOf = (snapshot: EjesRunSnapshot): ReadonlySet<string> | null => {
+  const result = snapshot.job?.result;
+  if (result === undefined || result.splits.length >= DETAIL_LIST_LIMIT || result.merges.length >= DETAIL_LIST_LIMIT) return null;
+  return new Set([...result.splits.map((split) => split.oldRef), ...result.merges.flatMap((merge) => merge.oldRefs)]);
+};
+
+/** A split accepted on an earlier analysis (carried over a re-analysis) that this one no longer lists is dropped: the load would stop on it. */
+const stillListed = (refs: ReadonlySet<string> | null, oldRef: string): boolean => refs === null || refs.has(oldRef);
+
 export const acceptKeysOfState = (state: EjesWizardState, snapshot: EjesRunSnapshot): EjesAcceptKeys => {
+  const listedRefs = splitRefsOf(snapshot);
   const keys = acceptKeysOf(state.acceptance, resultKeyOf(snapshot));
   const resolved = new Set([...state.manualSplits.map((split) => split.oldRef), ...state.twinPicks.map((pick) => pick.ref)]);
   const free = (refs: readonly string[]): string[] => refs.filter((ref) => !resolved.has(ref));
-  return { ...keys, plainRemovals: free(keys.plainRemovals), twinRemovals: free(keys.twinRemovals) };
+  return { ...keys, splits: keys.splits.filter((oldRef) => stillListed(listedRefs, oldRef)), plainRemovals: free(keys.plainRemovals), twinRemovals: free(keys.twinRemovals) };
 };
 
-export const pointChoicesOfState = (state: EjesWizardState, snapshot: EjesRunSnapshot): readonly EjesPointChoiceKey[] =>
-  pointChoicesOf(state.acceptance, resultKeyOf(snapshot));
+export const pointChoicesOfState = (state: EjesWizardState, snapshot: EjesRunSnapshot): readonly EjesPointChoiceKey[] => {
+  const listedRefs = splitRefsOf(snapshot);
+  return pointChoicesOf(state.acceptance, resultKeyOf(snapshot)).filter((choice) => stillListed(listedRefs, choice.oldRef));
+};
 
 export const renameChoicesOfState = (state: EjesWizardState, snapshot: EjesRunSnapshot): readonly EjesRenamedNameChoice[] =>
   renameChoicesOf(state.acceptance, resultKeyOf(snapshot));
