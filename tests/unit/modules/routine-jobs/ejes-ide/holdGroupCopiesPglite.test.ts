@@ -41,6 +41,7 @@ describe("buildHoldGroupCopiesSql", () => {
   it("should delete only from the copies table", () => {
     expect(buildHoldGroupCopiesSql().startsWith('DELETE FROM pg_temp."ej_copy" AS c WHERE')).toBe(true);
   });
+
 });
 
 describe("buildHoldGroupCopiesSql against PostgreSQL", () => {
@@ -107,4 +108,17 @@ describe("buildHoldGroupCopiesSql against PostgreSQL", () => {
 
     expect(await copiesLeftAfterHold(database)).toEqual(["X", "Y"]);
   });
+
+  it("should keep the copy of a piece shared by an applied split and delete the other piece of the held split", async () => {
+    await database.exec(
+      [
+        "INSERT INTO ej_copy VALUES (1, 'P1'), (2, 'P2');",
+        "INSERT INTO ej_split VALUES (7, 'P1'), (8, 'P1'), (8, 'P2');",
+        "INSERT INTO ej_split_plan VALUES (7, NULL), (8, 'not_accepted');",
+      ].join(" ")
+    );
+
+    expect(await copiesLeftAfterHold(database)).toEqual(["P1"]);
+  });
+
 });
