@@ -76,13 +76,20 @@ export function renumberOutcomeCtes(): string[] {
     ),
     cte("renum_winners", `SELECT r.ref FROM ${q("geo_roles")} AS r WHERE r.role = '${GEO_TWIN_ROLE.WINNER}'`),
     cte(
+      "renum_alt",
+      [
+        "SELECT c.*, COALESCE(oap.points, 0) AS points, COALESCE(nap.points, 0) AS new_points",
+        `FROM ${q("renum_ranked")} AS c LEFT JOIN ${q("ap")} AS oap ON oap.ref = c.old_ref LEFT JOIN ${q("ap")} AS nap ON nap.ref = c.new_ref`,
+        "WHERE c.candidate_rank > 1",
+      ].join(" ")
+    ),
+    cte(
       "renum_losers",
       [
-        "SELECT c.old_id, c.old_ref, c.new_ref, c.idcalle, c.hausdorff, COALESCE(oap.points, 0) AS points, COALESCE(nap.points, 0) AS new_points, s.skip_reason,",
+        "SELECT c.old_id, c.old_ref, c.new_ref, c.idcalle, c.hausdorff, c.points, c.new_points, s.skip_reason,",
         `${renumbersSql("s")} AS renumbers,`,
         `c.new_ref IN (SELECT b.new_ref FROM ${q("renum_best")} AS b) AS is_best_new, c.new_ref IN (SELECT w.ref FROM ${q("renum_winners")} AS w) AS is_winner`,
-        `FROM ${q("renum_ranked")} AS c JOIN ${q("renum_status")} AS s ON s.old_id = c.old_id`,
-        `LEFT JOIN ${q("ap")} AS oap ON oap.ref = c.old_ref LEFT JOIN ${q("ap")} AS nap ON nap.ref = c.new_ref WHERE c.candidate_rank > 1`,
+        `FROM ${q("renum_alt")} AS c JOIN ${q("renum_status")} AS s ON s.old_id = c.old_id`,
       ].join(" ")
     ),
     cte(

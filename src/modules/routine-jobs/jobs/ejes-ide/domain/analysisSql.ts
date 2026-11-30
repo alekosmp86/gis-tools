@@ -219,8 +219,7 @@ export function copyRawCte(layouts: EjesLayouts): string {
 }
 
 /** A new `reftramo` held by a skipped renumber pair is neither new nor inserted: its section and its old one stay as they are. */
-const heldNewSql = (reference: string): string =>
-  `${reference} NOT IN (SELECT new_ref FROM ${q("renum_skipped")}) AND ${reference} NOT IN (SELECT ref FROM ${q("group_pieces")}) AND ${reference} NOT IN (SELECT ref FROM ${q("renum_dropped")})`;
+const heldNewSql = (reference: string): string => `NOT EXISTS (SELECT 1 FROM ${q("held_new")} AS h WHERE h.ref = ${reference})`;
 
 /**
  * The copies the rules keep, and the copy a user picked (ET-28) for each `reftramo` in `twin_picks`. A pick that names a copy keeps only that
@@ -436,6 +435,11 @@ function keptByDiscardedCtes(): string[] {
 
 function remainderCtes(): string[] {
   return [
+    cte(
+      "held_new",
+      `SELECT s.new_ref AS ref FROM ${q("renum_skipped")} AS s UNION SELECT g.ref FROM ${q("group_pieces")} AS g UNION SELECT d.ref FROM ${q("renum_dropped")} AS d`
+    ),
+    cte("cw_keys", `SELECT DISTINCT COALESCE(p.idcalle, '') AS k FROM ${q("cw_pairs")} AS p`),
     ...keptByDiscardedCtes(),
     cte(
       "plain",
@@ -443,7 +447,7 @@ function remainderCtes(): string[] {
     ),
     cte(
       "new_streets",
-      `SELECT c.idcalle, c.nombre AS name, count(*) AS sections, string_agg(DISTINCT c.tipo, ', ') AS tipos, string_agg(DISTINCT c.departamento, ', ') AS departments, string_agg(DISTINCT c.localidad, ', ') AS localities FROM ${q("classified")} AS c WHERE c.is_new AND ${heldNewSql("c.ref")} AND NOT EXISTS (SELECT 1 FROM ${q("cw_pairs")} AS p WHERE COALESCE(p.idcalle, '') = COALESCE(c.idcalle, '')) GROUP BY c.idcalle, c.nombre`
+      `SELECT c.idcalle, c.nombre AS name, count(*) AS sections, string_agg(DISTINCT c.tipo, ', ') AS tipos, string_agg(DISTINCT c.departamento, ', ') AS departments, string_agg(DISTINCT c.localidad, ', ') AS localities FROM ${q("classified")} AS c WHERE c.is_new AND ${heldNewSql("c.ref")} AND COALESCE(c.idcalle, '') NOT IN (SELECT k.k FROM ${q("cw_keys")} AS k) GROUP BY c.idcalle, c.nombre`
     ),
   ];
 }
@@ -465,7 +469,7 @@ function clocCtes(layouts: EjesLayouts): string[] {
         `WHERE ST_Intersects(${localityGeometry}, c.geom)`,
         `ORDER BY ST_Length(ST_Intersection(${localityGeometry}, c.geom)) DESC LIMIT 1) AS cloc,`,
         `(SELECT dp.code FROM ${q("dept")} AS dp WHERE dp.code = upper(c.departamento) OR dp.name = upper(c.departamento) LIMIT 1) AS dept_code`,
-        `FROM ${q("classified")} AS c WHERE (c.is_new AND ${heldNewSql("c.ref")}) OR c.geom_changed`,
+        `FROM ${q("classified")} AS c LEFT JOIN ${q("held_new")} AS h ON h.ref = c.ref WHERE (c.is_new AND h.ref IS NULL) OR c.geom_changed`,
       ].join(" ")
     ),
   ];
@@ -510,7 +514,7 @@ function listColumns(): string[] {
 
 function countColumns(): string[] {
   return [
-    `${countOf("classified", `is_new AND ${heldNewSql("ref")}`)} AS "new_sections"`,
+    `(SELECT count(*) FROM ${q("classified")} AS c WHERE c.is_new AND ${heldNewSql("c.ref")}) AS "new_sections"`,
     `${countOf("classified", "NOT is_new AND NOT attr_changed AND NOT geom_changed")} AS "unchanged"`,
     `${countOf("classified", "attr_changed")} AS "attr"`,
     `${countOf("classified", "geom_changed")} AS "geom"`,

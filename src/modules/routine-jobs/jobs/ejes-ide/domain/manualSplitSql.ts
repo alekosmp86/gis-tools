@@ -41,10 +41,10 @@ export function manualSplitCtes(): string[] {
     cte(
       MANUAL_CTE.AVAILABLE,
       [
-        `SELECT m.old_ref, m.new_ref, n.geom FROM ${q(MANUAL_SPLITS_CTE)} AS m JOIN ${q("new_rest")} AS n ON n.ref = m.new_ref JOIN ${q("single_copy_refs")} AS k ON k.ref = m.new_ref`,
+        `SELECT m.old_ref, m.new_ref, n.geom FROM ${q(MANUAL_SPLITS_CTE)} AS m JOIN ${q("new_rest")} AS n ON n.ref = m.new_ref WHERE m.new_ref IN (SELECT k.ref FROM ${q("single_copy_refs")} AS k)`,
         "UNION ALL",
-        `SELECT m.old_ref, m.new_ref, c.geom FROM ${q(MANUAL_SPLITS_CTE)} AS m JOIN ${q("classified")} AS c ON c.ref = m.new_ref JOIN ${q("single_copy_refs")} AS k ON k.ref = m.new_ref JOIN ${q("cur_rows")} AS w ON w.ref = m.new_ref AND w.rows = 1`,
-        "WHERE NOT c.is_new AND NOT c.geom_changed",
+        `SELECT m.old_ref, m.new_ref, c.geom FROM ${q(MANUAL_SPLITS_CTE)} AS m JOIN ${q("classified")} AS c ON c.ref = m.new_ref WHERE m.new_ref IN (SELECT k.ref FROM ${q("single_copy_refs")} AS k) AND m.new_ref IN (SELECT w.ref FROM ${q("cur_rows")} AS w WHERE w.rows = 1)`,
+        "AND NOT c.is_new AND NOT c.geom_changed",
       ].join(" ")
     ),
     cte(

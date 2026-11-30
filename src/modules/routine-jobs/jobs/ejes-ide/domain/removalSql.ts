@@ -28,11 +28,15 @@ export const buildCreateSplitTableSql = (name: string): string =>
  */
 export const groupPieceCtes = (): string[] => [
   cte(
+    "split_member_refs",
+    `SELECT s.id, s.ref, s.idcalle, s.manual, u.new_ref FROM ${q("splits")} AS s CROSS JOIN LATERAL unnest(s.new_refs) AS u(new_ref)`
+  ),
+  cte(
     "split_members",
     [
-      "SELECT s.id AS old_id, s.ref AS old_ref, s.idcalle, COALESCE(ap.points, 0) + COALESCE(apid.points, 0) AS points, COALESCE(apid.points, 0) AS id_points, COALESCE(k.rows, 0) AS old_rows, u.new_ref, COALESCE(gv.variant, false) AS geom_variant, s.manual",
-      `FROM ${q("splits")} AS s LEFT JOIN ${q("ap")} AS ap ON ap.ref = s.ref LEFT JOIN ${q("ap")} AS apid ON apid.ref = s.id::text LEFT JOIN ${q("cur_rows")} AS k ON k.ref = s.ref CROSS JOIN LATERAL unnest(s.new_refs) AS u(new_ref)`,
-      `LEFT JOIN ${q("copy_variant")} AS gv ON gv.ref = u.new_ref`,
+      "SELECT m.id AS old_id, m.ref AS old_ref, m.idcalle, COALESCE(ap.points, 0) + COALESCE(apid.points, 0) AS points, COALESCE(apid.points, 0) AS id_points, COALESCE(k.rows, 0) AS old_rows, m.new_ref, COALESCE(gv.variant, false) AS geom_variant, m.manual",
+      `FROM ${q("split_member_refs")} AS m LEFT JOIN ${q("ap")} AS ap ON ap.ref = m.ref LEFT JOIN ${q("ap")} AS apid ON apid.ref = m.id::text LEFT JOIN ${q("cur_rows")} AS k ON k.ref = m.ref`,
+      `LEFT JOIN ${q("copy_variant")} AS gv ON gv.ref = m.new_ref`,
     ].join(" ")
   ),
   cte(
