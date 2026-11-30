@@ -277,8 +277,14 @@ export const acceptKeysOfState = (state: EjesWizardState, snapshot: EjesRunSnaps
 };
 
 export const pointChoicesOfState = (state: EjesWizardState, snapshot: EjesRunSnapshot): readonly EjesPointChoiceKey[] => {
-  const listedRefs = splitRefsOf(snapshot);
-  return pointChoicesOf(state.acceptance, resultKeyOf(snapshot)).filter((choice) => stillListed(listedRefs, choice.oldRef));
+  const result = snapshot.job?.result;
+  const choices = pointChoicesOf(state.acceptance, resultKeyOf(snapshot));
+  if (result === undefined || result.splits.length >= DETAIL_LIST_LIMIT) return choices;
+  const rows = new Map(result.splits.map((split) => [split.oldRef, split]));
+  return choices.filter((choice) => {
+    const row = rows.get(choice.oldRef);
+    return row !== undefined && row.heldReason === null && row.reviewPoints > 0 && row.newRefs.includes(choice.newRef);
+  });
 };
 
 export const renameChoicesOfState = (state: EjesWizardState, snapshot: EjesRunSnapshot): readonly EjesRenamedNameChoice[] =>
