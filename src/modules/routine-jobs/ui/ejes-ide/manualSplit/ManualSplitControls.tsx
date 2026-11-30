@@ -11,12 +11,10 @@ const RADIUS_OPTIONS = MANUAL_RADIUS_OPTIONS_M.map((meters) => ({ value: String(
 export interface ManualSplitControlsProps {
   radius: number;
   onRadius: (radius: number) => void;
-  otherStreets: boolean;
-  onOtherStreets: (otherStreets: boolean) => void;
 }
 
-/** The search of the candidates: the radius around the old section and whether the other streets count too. */
-export function ManualSplitControls({ radius, onRadius, otherStreets, onOtherStreets }: ManualSplitControlsProps) {
+/** The search of the candidates: the radius around the old section; the other streets always count too. */
+export function ManualSplitControls({ radius, onRadius }: ManualSplitControlsProps) {
   return (
     <div className={styles.controls}>
       <SelectField
@@ -26,7 +24,7 @@ export function ManualSplitControls({ radius, onRadius, otherStreets, onOtherStr
         onChange={(value) => onRadius(Number(value))}
       />
       <label className={styles.switch}>
-        <input type="checkbox" checked={otherStreets} onChange={(event) => onOtherStreets(event.currentTarget.checked)} />
+        <input type="checkbox" checked disabled readOnly />
         <span>{EJES_MANUAL_SPLIT_TEXT.OTHER_STREETS}</span>
       </label>
     </div>

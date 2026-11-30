@@ -49,7 +49,6 @@ export function ManualSplitContent({ row, base, storedRefs, storedMergeRefs, ign
   const [mergeRefs, setMergeRefs] = useState<string[]>([...storedMergeRefs]);
   const [unticked, setUnticked] = useState<string[]>([]);
   const [radius, setRadius] = useState<number>(MANUAL_CANDIDATE_RADIUS_M);
-  const [otherStreets, setOtherStreets] = useState<boolean>(false);
   const [shownRef, setShownRef] = useState<string>(row.ref);
   if (shownRef !== row.ref) {
     setShownRef(row.ref);
@@ -57,14 +56,8 @@ export function ManualSplitContent({ row, base, storedRefs, storedMergeRefs, ign
     setMergeRefs([...storedMergeRefs]);
     setUnticked([]);
     setRadius(MANUAL_CANDIDATE_RADIUS_M);
-    setOtherStreets(false);
   }
-  const map = useManualCandidates(base, Number(row.ref), radius, otherStreets, selectedRefs);
-  const [widenedRef, setWidenedRef] = useState<string | null>(null);
-  if (map.status === MapLoadStatus.READY && map.candidates.length === 0 && !otherStreets && widenedRef !== row.ref) {
-    setWidenedRef(row.ref);
-    setOtherStreets(true);
-  }
+  const map = useManualCandidates(base, Number(row.ref), radius, true, selectedRefs);
   const chosen = chosenCandidatesOf(map.candidates, selectedRefs);
   const tickedRefs = useMemo(() => {
     const neighbourRefs = new Set(map.neighbours.map((neighbour) => neighbour.ref));
@@ -185,8 +178,6 @@ export function ManualSplitContent({ row, base, storedRefs, storedMergeRefs, ign
         <ManualSplitControls
           radius={radius}
           onRadius={setRadius}
-          otherStreets={otherStreets}
-          onOtherStreets={setOtherStreets}
         />
       }
       renderMap={mapArea}
