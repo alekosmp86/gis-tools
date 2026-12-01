@@ -277,10 +277,6 @@ export const AMBIGUOUS_POINT_GAP_M = 5;
 export const FAR_POINT_REPORT_M = 25;
 /** Review points of one split are read in pages of this size; the review screen reads pages until every review point is loaded (EJS-6). */
 export const SPLIT_POINTS_PAGE_LIMIT = 200;
-/** The old `reftramo`s named in the abort message of an invalid choice: the first ones, in order. */
-export const INVALID_CHOICE_REFS_LIMIT = 5;
-/** The old `reftramo`s named in the abort message of a twin pick that names no copy of the staging: the first ones, in order. */
-export const INVALID_TWIN_PICK_REFS_LIMIT = 5;
 /** The CTE of the copies the user picked for a `reftramo` with several copies (`twin_picks(ref, department, locality)`). */
 export const TWIN_PICKS_CTE = "twin_picks";
 /** The CTE of the manual splits the user chose: one row per listed piece (`manual_splits(old_ref, new_ref)`). */

@@ -136,7 +136,7 @@ const NO_RENAME_CHOICES: readonly EjesRenamedNameChoice[] = [];
 export const NO_RENAME_CHANGE = (): void => undefined;
 
 /** The analysis key of an acceptance carried over a re-analysis: it applies to the next analysis, which adopts it on its first change. */
-export const CARRIED_ANALYSIS_KEY = "carried";
+const CARRIED_ANALYSIS_KEY = "carried";
 
 const isForAnalysis = (acceptance: EjesAcceptance, analysisKey: string): boolean =>
   acceptance.analysisKey === analysisKey || acceptance.analysisKey === CARRIED_ANALYSIS_KEY;
