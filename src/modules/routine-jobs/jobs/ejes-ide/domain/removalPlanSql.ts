@@ -146,7 +146,10 @@ export const buildCountMissingTargetsSql = (): string => `SELECT count(*) AS "mi
 export const buildSkipMissingTargetsSql = (): string[] => {
   const missing = tmp(LOAD_TEMP.MISSING_TARGET);
   const reason = quoted(EJES_SKIP_REASON.MOVE_TARGET_MISSING);
+  const renumbered = `FROM ${tmp(LOAD_TEMP.RENUM)} AS n WHERE EXISTS (SELECT 1 FROM ${missing} AS m WHERE m.src = 'move' AND m.old_ref = n.old_ref AND m.new_ref = n.new_ref)`;
   return [
+    `INSERT INTO ${tmp(LOAD_TEMP.HELD)} (old_id, old_ref, new_ref, idcalle, points, reason) SELECT n.old_id, n.old_ref, n.new_ref, NULL, n.points, ${reason} ${renumbered}`,
+    `DELETE FROM ${tmp(LOAD_TEMP.RENUM)} AS n ${renumbered.slice(renumbered.indexOf("WHERE"))}`,
     `UPDATE ${tmp(LOAD_TEMP.SPLIT_PLAN)} AS p SET reason = ${reason} WHERE p.reason IS NULL AND p.old_ref IN (SELECT m.old_ref FROM ${missing} AS m WHERE m.src = 'split')`,
     `UPDATE ${tmp(LOAD_TEMP.MERGE_PLAN)} AS p SET reason = ${reason} WHERE p.reason IS NULL AND p.new_ref IN (SELECT m.new_ref FROM ${missing} AS m WHERE m.src = 'move')`,
     `UPDATE ${tmp(LOAD_TEMP.PLAIN_PLAN)} AS p SET reason = ${reason} WHERE p.reason IS NULL AND p.kind = ${quoted(EJES_SKIP_KIND.TWIN)} AND EXISTS (SELECT 1 FROM ${missing} AS m WHERE m.src = 'move' AND m.old_ref = p.ref AND m.new_ref = p.new_ref)`,

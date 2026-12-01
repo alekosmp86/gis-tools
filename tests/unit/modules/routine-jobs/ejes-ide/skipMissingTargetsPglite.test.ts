@@ -10,6 +10,8 @@ const SKIP_TEMP_TABLES_SQL = `
   CREATE TEMP TABLE ej_split_plan (old_ref text, reason text);
   CREATE TEMP TABLE ej_merge_plan (new_ref text, reason text);
   CREATE TEMP TABLE ej_plain_plan (ref text, new_ref text, kind text, reason text);
+  CREATE TEMP TABLE ej_renum (old_id bigint, old_ref text, new_ref text, points bigint);
+  CREATE TEMP TABLE ej_held (old_id bigint, old_ref text, new_ref text, idcalle text, points bigint, reason text);
 `;
 
 const DROP_TEMP_TABLES_SQL = `
@@ -57,6 +59,27 @@ async function plainReasons(database: PGlite): Promise<Array<{ ref: string; kind
   return result.rows;
 }
 
+async function renumberRows(database: PGlite): Promise<Array<{ old_id: string; old_ref: string; new_ref: string; points: string }>> {
+  const result = await database.query<{ old_id: string; old_ref: string; new_ref: string; points: string }>(
+    "SELECT old_id::text AS old_id, old_ref, new_ref, points::text AS points FROM ej_renum ORDER BY old_id"
+  );
+  return result.rows;
+}
+
+async function heldRows(
+  database: PGlite
+): Promise<Array<{ old_id: string; old_ref: string; new_ref: string; idcalle: string | null; points: string; reason: string }>> {
+  const result = await database.query<{
+    old_id: string;
+    old_ref: string;
+    new_ref: string;
+    idcalle: string | null;
+    points: string;
+    reason: string;
+  }>("SELECT old_id::text AS old_id, old_ref, new_ref, idcalle, points::text AS points, reason FROM ej_held ORDER BY old_id");
+  return result.rows;
+}
+
 async function remainingChoices(database: PGlite): Promise<string[]> {
   await database.exec(buildDropInvalidChoicesSql());
   const result = await database.query<{ old_ref: string; point_id: string; new_ref: string }>(
@@ -66,11 +89,13 @@ async function remainingChoices(database: PGlite): Promise<string[]> {
 }
 
 describe("buildSkipMissingTargetsSql", () => {
-  it("should return three UPDATE statements, one per plan, when called", () => {
+  it("should return an INSERT, a DELETE, then three UPDATE statements, in that order, when called", () => {
     const statements = buildSkipMissingTargetsSql();
 
-    expect(statements).toHaveLength(3);
-    expect(statements.every((statement) => statement.startsWith("UPDATE "))).toBe(true);
+    expect(statements).toHaveLength(5);
+    expect(statements[0].startsWith("INSERT INTO ")).toBe(true);
+    expect(statements[1].startsWith("DELETE FROM ")).toBe(true);
+    expect(statements.slice(2).every((statement) => statement.startsWith("UPDATE "))).toBe(true);
   });
 });
 
@@ -212,6 +237,48 @@ describe("buildSkipMissingTargetsSql against PostgreSQL", () => {
     expect(await splitReasons(database)).toEqual({});
     expect(await mergeReasons(database)).toEqual({});
     expect(await plainReasons(database)).toEqual([]);
+  });
+
+  it("should move a renumber row whose move target is missing into ej_held and remove it from ej_renum", async () => {
+    await database.exec("INSERT INTO ej_renum VALUES (1, 'O1', 'N1', 7); INSERT INTO ej_missing_target VALUES ('move', 'O1', 'N1');");
+
+    await runSkipMissingTargets(database);
+
+    expect(await heldRows(database)).toEqual([
+      { old_id: "1", old_ref: "O1", new_ref: "N1", idcalle: null, points: "7", reason: "move_target_missing" },
+    ]);
+    expect(await renumberRows(database)).toEqual([]);
+  });
+
+  it("should keep a renumber row with a different new_ref in ej_renum and not hold it", async () => {
+    await database.exec("INSERT INTO ej_renum VALUES (1, 'O1', 'N1', 7); INSERT INTO ej_missing_target VALUES ('move', 'O1', 'N2');");
+
+    await runSkipMissingTargets(database);
+
+    expect(await renumberRows(database)).toEqual([{ old_id: "1", old_ref: "O1", new_ref: "N1", points: "7" }]);
+    expect(await heldRows(database)).toEqual([]);
+  });
+
+  it("should keep a renumber row in ej_renum and not hold it when the missing row has src split", async () => {
+    await database.exec("INSERT INTO ej_renum VALUES (1, 'O1', 'N1', 7); INSERT INTO ej_missing_target VALUES ('split', 'O1', 'N1');");
+
+    await runSkipMissingTargets(database);
+
+    expect(await renumberRows(database)).toEqual([{ old_id: "1", old_ref: "O1", new_ref: "N1", points: "7" }]);
+    expect(await heldRows(database)).toEqual([]);
+  });
+
+  it("should hold only the renumber row that matches a missing move target when two renumber rows exist", async () => {
+    await database.exec(
+      "INSERT INTO ej_renum VALUES (1, 'O1', 'N1', 7), (2, 'O2', 'N2', 3); INSERT INTO ej_missing_target VALUES ('move', 'O1', 'N1');"
+    );
+
+    await runSkipMissingTargets(database);
+
+    expect(await heldRows(database)).toEqual([
+      { old_id: "1", old_ref: "O1", new_ref: "N1", idcalle: null, points: "7", reason: "move_target_missing" },
+    ]);
+    expect(await renumberRows(database)).toEqual([{ old_id: "2", old_ref: "O2", new_ref: "N2", points: "3" }]);
   });
 });
 
