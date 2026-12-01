@@ -1,5 +1,5 @@
 import { literal, q, withClause } from "../../shared/sqlFragments";
-import { GEO_TWIN_ROLE, INVALID_CHOICE_REFS_LIMIT, INVALID_TWIN_PICK_REFS_LIMIT, LOAD_CHUNK_SIZE } from "../constants";
+import { GEO_TWIN_ROLE, LOAD_CHUNK_SIZE } from "../constants";
 import type { EjesAccepted, EjesLayouts } from "../types";
 import { copyRawCte } from "./analysisSql";
 import { LOAD_TEMP, tmp } from "./loadSelectionSql";
@@ -71,25 +71,22 @@ export const buildMissingAcceptedSql = (): string =>
     `+ (SELECT count(*) FROM ${tmp(LOAD_TEMP.ACC_SPLIT)} AS a WHERE a.ref NOT IN (SELECT s.old_ref FROM ${tmp(LOAD_TEMP.SPLIT)} AS s WHERE s.old_ref IS NOT NULL) AND a.ref NOT IN (SELECT g.old_ref FROM ${tmp(LOAD_TEMP.MERGE)} AS g WHERE g.old_ref IS NOT NULL)) AS "missing"`,
   ].join(" ");
 
-/** The old `reftramo`s of up to `INVALID_TWIN_PICK_REFS_LIMIT` picks that name no copy of the staging (ET-28, fail closed). */
-export const buildInvalidTwinPickRefsSql = (layouts: EjesLayouts): string =>
+/** Drops the picks that name no copy of the staging: the load does not abort, the twin falls back to the unpicked copy. */
+export const buildDropInvalidTwinPicksSql = (layouts: EjesLayouts): string =>
   [
     withClause([shortUnheldCte(layouts), copyRawCte(layouts)]),
-    `SELECT DISTINCT p.ref FROM ${tmp(LOAD_TEMP.ACC_TWIN_PICK)} AS p`,
+    `DELETE FROM ${tmp(LOAD_TEMP.ACC_TWIN_PICK)} AS p`,
     `WHERE NOT EXISTS (SELECT 1 FROM ${q("copy_raw")} AS r WHERE ${pickNamesCopySql("p", "r")})`,
-    `ORDER BY p.ref LIMIT ${INVALID_TWIN_PICK_REFS_LIMIT}`,
   ].join(" ");
 
 /**
- * Choices that name a point which is not a review point of its split, a piece that is not one of its split's pieces, or a split the
- * plan holds. Runs after `ej_split_plan` exists. Any such choice aborts the load (fail closed), never a skipped row.
+ * Drops the choices that name a point which is not a review point of its split, or a piece that is not one of its split's pieces. The
+ * load does not abort for them: a review point left without a choice holds its split (`review_required`) in the split plan, which runs
+ * after this. A choice for a held split stays: the plan ignores it.
  */
-/** The old `reftramo`s of up to `INVALID_CHOICE_REFS_LIMIT` invalid choices, for the abort message. Empty when every choice is valid. */
-export const buildInvalidChoiceRefsSql = (): string =>
+export const buildDropInvalidChoicesSql = (): string =>
   [
-    `SELECT DISTINCT c.old_ref FROM ${tmp(LOAD_TEMP.ACC_CHOICE)} AS c`,
+    `DELETE FROM ${tmp(LOAD_TEMP.ACC_CHOICE)} AS c`,
     `WHERE NOT EXISTS (SELECT 1 FROM ${tmp(LOAD_TEMP.SPLIT_PTS)} AS p WHERE p.old_ref = c.old_ref AND p.point_id::text = c.point_id AND p.reason IS NOT NULL)`,
     `OR NOT EXISTS (SELECT 1 FROM ${tmp(LOAD_TEMP.SPLIT)} AS s WHERE s.old_ref = c.old_ref AND s.new_ref = c.new_ref)`,
-    `OR NOT EXISTS (SELECT 1 FROM ${tmp(LOAD_TEMP.SPLIT_PLAN)} AS pl WHERE pl.old_ref = c.old_ref AND pl.reason IS NULL)`,
-    `ORDER BY c.old_ref LIMIT ${INVALID_CHOICE_REFS_LIMIT}`,
   ].join(" ");

@@ -53,6 +53,7 @@ export const SKIP_REASON_TEXT: Record<EjesSkipReason, string> = {
   [EJES_SKIP_REASON.SHARED_OLD_REF]: "Un tramo actual pertenece a otra unión aceptada",
   [EJES_SKIP_REASON.ID_LINKED_POINTS]: "Puntos de acceso ligados por id: el tramo no se quita",
   [EJES_SKIP_REASON.WINNER_NOT_LOADED]: "El gemelo que se queda no se carga: este tramo queda como está y sus puntos no se mueven",
+  [EJES_SKIP_REASON.MOVE_TARGET_MISSING]: "Sus puntos se moverían a un reftramo que no existirá después de la carga: queda como está",
 };
 
 export const NO_REFTRAMO_TEXT = "sin reftramo";

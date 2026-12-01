@@ -352,6 +352,7 @@ export const EJES_SKIP_REASON = {
   REVIEW_REQUIRED: "review_required",
   ID_LINKED_POINTS: "points_by_id",
   WINNER_NOT_LOADED: "winner_not_loaded",
+  MOVE_TARGET_MISSING: "move_target_missing",
 } as const;
 
 export const EJES_POINT_REASON = {

@@ -1,5 +1,5 @@
 import { withClause, q } from "../../shared/sqlFragments";
-import { ADDRESS_COLUMN, EJES_SKIP_KIND, EJES_SKIP_REASON, GEO_TWIN_ROLE, INVALID_CHOICE_REFS_LIMIT, PADRON_COLUMN, ROAD_SECTION_COLUMN } from "../constants";
+import { ADDRESS_COLUMN, EJES_SKIP_KIND, EJES_SKIP_REASON, GEO_TWIN_ROLE, PADRON_COLUMN, ROAD_SECTION_COLUMN } from "../constants";
 import type { EjesLayouts } from "../types";
 import { currentCtes } from "./analysisSql";
 import { col, table } from "./layoutSql";
@@ -122,23 +122,36 @@ export const buildMoveTableSql = (): string =>
 
 /**
  * The move targets of the split points and of the move table that no section will hold: no kept copy of the load names them (a renumber
- * pair joins its copy, so a renumbered target counts only when its copy is kept) and no existing section has them. One row per target,
- * with its first old `reftramo`. Runs after the holds, so the copies are the ones the writes will insert or pair.
+ * pair joins its copy, so a renumbered target counts only when its copy is kept) and no existing section has them. One row per
+ * (source, old `reftramo`, target); `src` is `split` or `move`. Runs after the holds, so the copies are the ones the writes will insert or pair.
  */
-export const buildMissingMoveTargetsSql = (layouts: EjesLayouts): string =>
-  [
-    withClause(currentCtes(layouts)),
-    "SELECT m.new_ref AS \"new_ref\", m.old_ref AS \"old_ref\" FROM (",
-    "SELECT DISTINCT ON (t.new_ref) t.new_ref, t.old_ref FROM (",
-    `SELECT f.new_ref, f.old_ref FROM ${tmp(LOAD_TEMP.SPLIT_FINAL)} AS f`,
-    "UNION ALL",
-    `SELECT n.new_ref, n.old_ref FROM ${tmp(LOAD_TEMP.MOVE)} AS n`,
-    ") AS t",
-    `WHERE NOT EXISTS (SELECT 1 FROM ${tmp(LOAD_TEMP.COPY)} AS c WHERE c.ref = t.new_ref)`,
-    `AND NOT EXISTS (SELECT 1 FROM ${q("cur")} AS r WHERE r.ref = t.new_ref)`,
-    "ORDER BY t.new_ref, t.old_ref) AS m",
-    `ORDER BY m.new_ref LIMIT ${INVALID_CHOICE_REFS_LIMIT}`,
-  ].join(" ");
+export const buildMissingTargetsTableSql = (layouts: EjesLayouts): string =>
+  createTemp(
+    LOAD_TEMP.MISSING_TARGET,
+    [
+      withClause(currentCtes(layouts)),
+      "SELECT DISTINCT t.src, t.old_ref, t.new_ref FROM (",
+      `SELECT 'split' AS src, f.old_ref, f.new_ref FROM ${tmp(LOAD_TEMP.SPLIT_FINAL)} AS f`,
+      "UNION ALL",
+      `SELECT 'move' AS src, n.old_ref, n.new_ref FROM ${tmp(LOAD_TEMP.MOVE)} AS n`,
+      ") AS t",
+      `WHERE NOT EXISTS (SELECT 1 FROM ${tmp(LOAD_TEMP.COPY)} AS c WHERE c.ref = t.new_ref)`,
+      `AND NOT EXISTS (SELECT 1 FROM ${q("cur")} AS r WHERE r.ref = t.new_ref)`,
+    ].join(" ")
+  );
+
+export const buildCountMissingTargetsSql = (): string => `SELECT count(*) AS "missing" FROM ${tmp(LOAD_TEMP.MISSING_TARGET)}`;
+
+/** Skips what would move points to a missing target: its split, merge, twin loser or renumber pair stays as it is, with `MOVE_TARGET_MISSING`. */
+export const buildSkipMissingTargetsSql = (): string[] => {
+  const missing = tmp(LOAD_TEMP.MISSING_TARGET);
+  const reason = quoted(EJES_SKIP_REASON.MOVE_TARGET_MISSING);
+  return [
+    `UPDATE ${tmp(LOAD_TEMP.SPLIT_PLAN)} AS p SET reason = ${reason} WHERE p.reason IS NULL AND p.old_ref IN (SELECT m.old_ref FROM ${missing} AS m WHERE m.src = 'split')`,
+    `UPDATE ${tmp(LOAD_TEMP.MERGE_PLAN)} AS p SET reason = ${reason} WHERE p.reason IS NULL AND p.new_ref IN (SELECT m.new_ref FROM ${missing} AS m WHERE m.src = 'move')`,
+    `UPDATE ${tmp(LOAD_TEMP.PLAIN_PLAN)} AS p SET reason = ${reason} WHERE p.reason IS NULL AND p.kind = ${quoted(EJES_SKIP_KIND.TWIN)} AND EXISTS (SELECT 1 FROM ${missing} AS m WHERE m.src = 'move' AND m.old_ref = p.ref AND m.new_ref = p.new_ref)`,
+  ];
+};
 
 /**
  * The road sections the load deletes: applied splits' and merges' old sections and applied plain removals. `master_deleted` is true only

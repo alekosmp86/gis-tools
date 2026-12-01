@@ -6,7 +6,7 @@ import { numberOf } from "../../shared/rowMapping";
 import { buildSequenceRepairSql, runTransaction, type TransactionMessages } from "../../shared/transaction";
 import { EJES_TABLE_ROLE } from "../constants";
 import { qualifiedSequenceOf } from "../domain/loadContext";
-import { assertManualSplitsApply, assertMoveTargetsExist, assertTwinPicksExist, prepareAccepted, createRemovalPlans, writeRemovals } from "./removalLoad";
+import { assertManualSplitsApply, dropInvalidTwinPicks, prepareAccepted, createRemovalPlans, writeRemovals } from "./removalLoad";
 import { ANALYSIS_CHANGED_MESSAGE, assertRenamesAccepted, assertWritten, runInOrder, writtenBy } from "./writeStatements";
 import { ejesBlockersOf } from "../domain/blockers";
 import {
@@ -185,7 +185,6 @@ async function createWays(session: RunSession, context: EjesLoadContext, accepte
 async function prepareLoad(session: RunSession, context: EjesLoadContext, accepted: EjesAccepted): Promise<EjesLoadPlan> {
   await createSelection(session, context);
   await createRemovalPlans(session, context);
-  await assertMoveTargetsExist(session, context.layouts);
   await assertSingleParts(session);
   await session.query(buildNewTableSql(context));
   await createTopologyInputs(session, context);
@@ -313,7 +312,7 @@ async function persistBody(
   assertSummaryMatches(params.summary, analysis);
   assertManualSplitsApply(analysis);
   await prepareAccepted(session, accepted);
-  await assertTwinPicksExist(session, context.layouts);
+  await dropInvalidTwinPicks(session, context.layouts);
   await timer.run(EJES_STEP.SEQUENCES, () => repairSequences(session, context));
   // Ordered: the ids come from the repaired sequences.
   // react-doctor-disable-next-line react-doctor/server-sequential-independent-await

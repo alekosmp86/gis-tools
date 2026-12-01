@@ -35,6 +35,7 @@ export const LOAD_TEMP = {
   MERGE_PLAN: "ej_merge_plan",
   PLAIN_PLAN: "ej_plain_plan",
   MOVE: "ej_move",
+  MISSING_TARGET: "ej_missing_target",
   DEL: "ej_del",
   EXIST: "ej_exist",
   PAIR: "ej_pair",
@@ -53,7 +54,9 @@ export const tmp = (name: string): string => `pg_temp.${q(name)}`;
 
 export const createTemp = (name: string, body: string): string => `CREATE TEMP TABLE ${q(name)} ON COMMIT DROP AS ${body}`;
 
-export const buildAnalyzeTempSql = (name: string): string => `ANALYZE ${tmp(name)}`;
+export const buildDropTempSql = (name: string): string => `DROP TABLE IF EXISTS ${tmp(name)}`;
+
+export const buildAnalyzeTempSql =(name: string): string => `ANALYZE ${tmp(name)}`;
 
 /** The geometric losers the analysis of this transaction wrote to `ej_geo_twins`: they are no copy of the load. */
 const GEO_LOSERS_SQL = `(SELECT g.ref FROM ${tmp(LOAD_TEMP.GEO_TWIN)} AS g WHERE g.role = '${GEO_TWIN_ROLE.LOSER}')`;
