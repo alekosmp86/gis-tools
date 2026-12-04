@@ -46,13 +46,22 @@ function noticeOf<TData>(
   return undefined;
 }
 
-function useSchemaPicker(connection: DbConnectionValues): DbCatalogPicker {
+function useRequestedWhileEnabled(disabledHint: string | null) {
   const [isRequested, setIsRequested] = useState(false);
+  if (disabledHint !== null && isRequested) {
+    setIsRequested(false);
+  }
+  return { isRequested, setIsRequested };
+}
+
+function useSchemaPicker(connection: DbConnectionValues): DbCatalogPicker {
+  const disabledHint = connectionHintOf(connection);
+  const { isRequested, setIsRequested } = useRequestedWhileEnabled(disabledHint);
   const query = useDbSchemasQuery(connection, isRequested);
   return {
     options: schemaOptionsOf(query.data ?? []),
     notice: noticeOf(query),
-    disabledHint: connectionHintOf(connection),
+    disabledHint,
     onOpenChange: setIsRequested,
   };
 }
@@ -61,12 +70,13 @@ const missingSchemaNoticeOf = (listing: TableListing | undefined, schema: string
   listing && !listing.schemaExists ? { type: AlertType.ERROR, text: schemaMissingMessage(schema) } : undefined;
 
 function useTablePicker(connection: DbConnectionValues, schema: string): DbCatalogPicker {
-  const [isRequested, setIsRequested] = useState(false);
+  const disabledHint = blockedTableHintOf(connection, schema);
+  const { isRequested, setIsRequested } = useRequestedWhileEnabled(disabledHint);
   const query = useDbTablesQuery(connection, schema, isRequested);
   return {
     options: tableOptionsOf(query.data?.tables ?? []),
     notice: noticeOf(query) ?? missingSchemaNoticeOf(query.data, schema),
-    disabledHint: blockedTableHintOf(connection, schema),
+    disabledHint,
     onOpenChange: setIsRequested,
   };
 }

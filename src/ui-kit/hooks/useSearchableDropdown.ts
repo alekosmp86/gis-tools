@@ -14,6 +14,8 @@ export interface UseSearchableDropdownArgs<TItem extends { name: string }> {
   items: ReadonlyArray<TItem>;
   pinnedCount: number;
   onChoose: (optionIndex: number, matchingItems: TItem[]) => void;
+  onOpenChange?: (isOpen: boolean) => void;
+  isDisabled?: boolean;
 }
 
 /**
@@ -24,6 +26,8 @@ export function useSearchableDropdown<TItem extends { name: string }>({
   items,
   pinnedCount,
   onChoose,
+  onOpenChange,
+  isDisabled = false,
 }: UseSearchableDropdownArgs<TItem>) {
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -31,11 +35,20 @@ export function useSearchableDropdown<TItem extends { name: string }>({
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
+  if (isDisabled && isOpen) {
+    setIsOpen(false);
+    setQuery("");
+    setHighlightedIndex(NO_HIGHLIGHT);
+  }
+
   const matchingItems = filterByName(items, query);
   const optionCount = pinnedCount + matchingItems.length;
   const activeIndex = Math.min(highlightedIndex, optionCount - 1);
 
   const close = () => {
+    if (isOpen) {
+      onOpenChange?.(false);
+    }
     setIsOpen(false);
     setQuery("");
     setHighlightedIndex(NO_HIGHLIGHT);
@@ -61,6 +74,7 @@ export function useSearchableDropdown<TItem extends { name: string }>({
       close();
     } else {
       setIsOpen(true);
+      onOpenChange?.(true);
     }
   };
 

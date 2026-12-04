@@ -1,4 +1,4 @@
-import React, { useEffect, useId } from "react";
+import React, { useId } from "react";
 import { AlertCircle, ChevronDown, Info, Loader2 } from "lucide-react";
 import { AlertType } from "@/ui-kit/types/ui";
 import { useSearchableDropdown } from "../hooks/useSearchableDropdown";
@@ -60,9 +60,12 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
   onSelect,
 }) => {
   const idPrefix = useId();
-  const { containerRef, triggerRef, close, ...search } = useSearchableDropdown<SearchableSelectOption>({
+  const isDisabled = Boolean(disabledHint);
+  const { containerRef, triggerRef, ...search } = useSearchableDropdown<SearchableSelectOption>({
     items: options,
     pinnedCount: 0,
+    isDisabled,
+    onOpenChange,
     onChoose: (optionIndex, matchingOptions) => {
       const option = matchingOptions[optionIndex];
       if (option) {
@@ -70,18 +73,6 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
       }
     },
   });
-
-  const isDisabled = Boolean(disabledHint);
-
-  useEffect(() => {
-    onOpenChange(search.isOpen);
-  }, [search.isOpen, onOpenChange]);
-
-  useEffect(() => {
-    if (isDisabled && search.isOpen) {
-      close();
-    }
-  }, [isDisabled, search.isOpen, close]);
 
   const labelId = `${idPrefix}-label`;
   const valueId = `${idPrefix}-value`;
