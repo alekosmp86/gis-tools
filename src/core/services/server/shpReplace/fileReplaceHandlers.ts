@@ -46,7 +46,7 @@ export interface FileReplaceDeps {
   runReplace(open: ShpReplaceSessionOpener, params: RunShpReplaceParams): Promise<ShpReplaceResult>;
 }
 
-export type FileSourceOpener = (filePath: string, start: ShpStartRequest) => ReplaceRecordSource;
+type FileSourceOpener = (filePath: string, start: ShpStartRequest) => ReplaceRecordSource;
 
 export function defaultUploadDeps(profile: UploadProfile): FileUploadDeps {
   return {
@@ -66,7 +66,7 @@ export function defaultFileReplaceDeps(profile: UploadProfile): FileReplaceDeps 
   };
 }
 
-export async function saveRequestUpload(request: Request, uploads: FileUploadDeps): Promise<SavedUpload> {
+async function saveRequestUpload(request: Request, uploads: FileUploadDeps): Promise<SavedUpload> {
   await sweepUploadsStale(uploads);
   return uploads.save(request.body, request.headers.get(FILE_NAME_HEADER) ?? "");
 }

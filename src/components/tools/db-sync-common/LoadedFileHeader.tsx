@@ -3,12 +3,11 @@ import { Trash2, type LucideIcon } from "lucide-react";
 import { Button } from "@/ui-kit/components/ui/Button";
 import styles from "./LoadedFileHeader.module.css";
 
-export type LoadedFileHeaderVariant = "csv" | "shapefile" | "geopackage";
+export type LoadedFileHeaderVariant = "csv" | "shapefile";
 
 const VARIANT_CLASS: Record<LoadedFileHeaderVariant, string> = {
   csv: styles.csv,
   shapefile: styles.shapefile,
-  geopackage: styles.geopackage,
 };
 
 export interface LoadedFileHeaderProps {

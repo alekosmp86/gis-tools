@@ -40,7 +40,6 @@ export interface ShpStartBody {
   resetSequences: boolean;
   geometryProcessing: GeometryProcessingOptions;
   dryRun: boolean;
-  layer?: string;
   confirm: true;
 }
 
@@ -78,10 +77,7 @@ function describeServerError(payload: JsonRecord | null, status: number, fallbac
     : `${fallback} (código HTTP ${status}).`;
 }
 
-const withoutSuccessFlag = (payload: JsonRecord): JsonRecord =>
-  Object.fromEntries(Object.entries(payload).filter(([key]) => key !== "success"));
-
-function readUploadResult<Result extends ShpUploadResult>(xhr: XMLHttpRequest): Result {
+function readUploadResult(xhr: XMLHttpRequest): ShpUploadResult {
   const payload = parseJsonRecord(xhr.responseText);
   const isSuccess =
     xhr.status >= 200 &&
@@ -92,11 +88,7 @@ function readUploadResult<Result extends ShpUploadResult>(xhr: XMLHttpRequest): 
   if (!isSuccess || !payload) {
     throw new Error(describeServerError(payload, xhr.status, UPLOAD_FALLBACK_MESSAGE));
   }
-  return {
-    ...withoutSuccessFlag(payload),
-    uploadId: String(payload.uploadId),
-    size: Number(payload.size),
-  } as unknown as Result;
+  return { uploadId: String(payload.uploadId), size: Number(payload.size) };
 }
 
 export interface ReplaceUploadTarget {
@@ -104,13 +96,13 @@ export interface ReplaceUploadTarget {
   fileName: string;
 }
 
-export function uploadReplaceFile<Result extends ShpUploadResult = ShpUploadResult>(
+export function uploadReplaceFile(
   target: ReplaceUploadTarget,
   file: Blob,
   onProgress?: ShpUploadProgress,
   deps: ShpUploadDeps = {}
-): Promise<Result> {
-  return new Promise<Result>((resolve, reject) => {
+): Promise<ShpUploadResult> {
+  return new Promise<ShpUploadResult>((resolve, reject) => {
     const xhr = (deps.createXhr ?? createDefaultXhr)();
     xhr.open("POST", target.route);
     xhr.setRequestHeader(FILE_NAME_HEADER, target.fileName);
@@ -119,7 +111,7 @@ export function uploadReplaceFile<Result extends ShpUploadResult = ShpUploadResu
     };
     xhr.onload = () => {
       try {
-        resolve(readUploadResult<Result>(xhr));
+        resolve(readUploadResult(xhr));
       } catch (uploadError) {
         reject(uploadError);
       }
