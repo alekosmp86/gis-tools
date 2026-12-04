@@ -41,7 +41,7 @@ const CONNECTION_FIELDS: ReadonlyArray<{ field: keyof DbConnectionValues; label:
 export const missingConnectionFieldsOf = (connection: DbConnectionValues): string[] =>
   CONNECTION_FIELDS.filter(({ field }) => connection[field].trim() === "").map(({ label }) => label);
 
-export const isConnectionComplete = (connection: DbConnectionValues): boolean =>
+const isConnectionComplete = (connection: DbConnectionValues): boolean =>
   missingConnectionFieldsOf(connection).length === 0;
 
 async function postCatalog<TResponse extends { success: boolean; error?: string }>(
