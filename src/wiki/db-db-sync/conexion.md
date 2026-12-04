@@ -18,8 +18,8 @@ Los pasos **1 (DB Origen)** y **2 (DB Destino)** son iguales en los dos modos de
 | **Nombre de Base de Datos** | La base que contiene la tabla. |
 | **Usuario** | Usuario de PostgreSQL con permisos sobre la tabla. |
 | **Contraseña (no se guarda)** | La contraseña del usuario. |
-| **Esquema (Schema)** | Por defecto `public`. |
-| **Nombre de la Tabla** | La tabla a utilizar, sin el esquema. |
+| **Esquema (Schema)** | Elíjalo de la lista. Primero complete servidor, puerto, base, usuario y contraseña; la lista se carga al abrirla. Mientras falte algún dato, el campo está desactivado y se indica qué falta. |
+| **Nombre de la Tabla** | Elíjala de la lista (las vistas llevan *(vista)*). Antes debe elegir el esquema; al cambiarlo, la tabla se limpia. Sin esquema seleccionado, el campo está desactivado. |
 
 > [!NOTE]
 > La contraseña **nunca se guarda**, ni siquiera en los perfiles: hay que ingresarla cada vez que se abre la herramienta.

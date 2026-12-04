@@ -1,6 +1,6 @@
 import React from "react";
 import { Check } from "lucide-react";
-import styles from "./ProfileSelect.module.css";
+import styles from "./SearchableDropdown.module.css";
 
 interface ProfileSelectOptionProps {
   id: string;

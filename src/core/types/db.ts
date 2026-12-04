@@ -1,4 +1,12 @@
 import type { FeatureCollection } from "geojson";
+import type { CatalogTable } from "@/core/types/tableCatalog";
+
+export const DbCatalogKind = {
+  SCHEMAS: "schemas",
+  TABLES: "tables",
+} as const;
+
+export type DbCatalogKind = (typeof DbCatalogKind)[keyof typeof DbCatalogKind];
 
 export interface DbConfig {
   host: string;
@@ -36,6 +44,19 @@ export interface ColumnsResponse {
   primaryKeyColumn?: string | null;
   totalRows: number;
   uniqueKeys?: string[][];
+  error?: string;
+}
+
+export interface DbSchemasResponse {
+  success: boolean;
+  schemas: string[];
+  error?: string;
+}
+
+export interface DbTablesResponse {
+  success: boolean;
+  schemaExists: boolean;
+  tables: CatalogTable[];
   error?: string;
 }
 

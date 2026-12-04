@@ -82,6 +82,13 @@ export function useDbConnectionForm(
     resetStatus();
   };
 
+  const handleSchemaSelect = (schemaName: string) => {
+    if (schemaName === config.schema_name) return;
+    setConfig((prev) => ({ ...prev, schema_name: schemaName, table_name: "" }));
+    setStatusMessage(null);
+    resetStatus();
+  };
+
   const handleSelectProfile = (profileId: string) => {
     if (!profileId) {
       handleResetForm();
@@ -223,6 +230,7 @@ export function useDbConnectionForm(
     isPending: fetchColumnsMutation.isPending,
     setProfileNameInput,
     handleChange,
+    handleSchemaSelect,
     handleSelectProfile,
     handleResetForm,
     handleConnectAndFetchColumns,

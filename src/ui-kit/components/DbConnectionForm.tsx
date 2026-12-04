@@ -17,7 +17,9 @@ import { FormField } from "@/ui-kit/components/ui/FormField";
 import { AlertMessage } from "@/ui-kit/components/AlertMessage";
 import { ColumnsList } from "@/ui-kit/components/ColumnsList";
 import { ProfileSelect } from "@/ui-kit/components/ProfileSelect";
+import { SearchableSelect } from "@/ui-kit/components/SearchableSelect";
 import { useDbConnectionForm } from "@/ui-kit/hooks/useDbConnectionForm";
+import { useDbCatalogPickers } from "@/ui-kit/hooks/useDbCatalogPickers";
 import type {
   DbConfig,
   DbColumnMetadata,
@@ -50,6 +52,7 @@ export const DbConnectionForm = React.forwardRef<DbConnectionFormRef, DbConnecti
       isPending,
       setProfileNameInput,
       handleChange,
+      handleSchemaSelect,
       handleSelectProfile,
       handleResetForm,
       handleConnectAndFetchColumns,
@@ -58,6 +61,7 @@ export const DbConnectionForm = React.forwardRef<DbConnectionFormRef, DbConnecti
       handleDeleteProfile,
       handleProceed,
     } = useDbConnectionForm(onSuccess, onStatusChange);
+    const catalog = useDbCatalogPickers(config);
 
     useImperativeHandle(ref, () => ({
       proceed: handleProceed,
@@ -148,21 +152,29 @@ export const DbConnectionForm = React.forwardRef<DbConnectionFormRef, DbConnecti
             placeholder="••••••••"
           />
 
-          <FormField
+          <SearchableSelect
             label="Esquema (Schema)"
             icon={Layers}
             value={config.schema_name}
-            onChange={(value) => handleChange("schema_name", value)}
-            placeholder="public"
+            placeholder="Seleccione un esquema"
+            options={catalog.schemas.options}
+            notice={catalog.schemas.notice}
+            disabledHint={catalog.schemas.disabledHint}
+            onOpenChange={catalog.schemas.onOpenChange}
+            onSelect={handleSchemaSelect}
           />
 
-          <FormField
+          <SearchableSelect
             label="Nombre de la Tabla"
             icon={Table}
             value={config.table_name}
-            onChange={(value) => handleChange("table_name", value)}
-            placeholder="ej. parcelas_catastro, rutas_nacionales"
-            isFullWidth
+            placeholder="Seleccione una tabla"
+            options={catalog.tables.options}
+            notice={catalog.tables.notice}
+            disabledHint={catalog.tables.disabledHint}
+            onOpenChange={catalog.tables.onOpenChange}
+            onSelect={(tableName) => handleChange("table_name", tableName)}
+            className={styles.fullWidth}
           />
         </div>
 

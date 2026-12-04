@@ -18,8 +18,8 @@ El primer paso conecta la **tabla de PostgreSQL** que se va a comparar contra el
 | **Nombre de Base de Datos** | La base que contiene la tabla. |
 | **Usuario** | Usuario de PostgreSQL con permisos sobre la tabla. |
 | **Contraseña (no se guarda)** | La contraseña del usuario. |
-| **Esquema (Schema)** | Por defecto `public`. |
-| **Nombre de la Tabla** | La tabla a comparar, sin el esquema. |
+| **Esquema (Schema)** | Elíjalo de la lista. Primero complete servidor, puerto, base, usuario y contraseña; la lista se carga al abrirla. Mientras falte algún dato, el campo está desactivado y se indica qué falta. |
+| **Nombre de la Tabla** | Elíjala de la lista (las vistas llevan *(vista)*). Antes debe elegir el esquema; al cambiarlo, la tabla se limpia. Sin esquema seleccionado, el campo está desactivado. |
 
 > [!NOTE]
 > La contraseña **nunca se guarda**, ni siquiera en los perfiles guardados: hay que ingresarla cada vez que se abre la herramienta.

@@ -35,10 +35,10 @@ const RESOLVED_LABEL = "Encontrada";
 const MISSING_LABEL = "Falta";
 const AMBIGUOUS_LABEL = "Ambigua";
 
-const schemaMissingMessage = (schema: string): string => `El esquema "${schema}" no existe.`;
+export const schemaMissingMessage = (schema: string): string => `El esquema "${schema}" no existe.`;
 const schemaEmptyMessage = (schema: string): string => `El esquema "${schema}" no tiene tablas.`;
 
-const labelOf = (name: string, kind: TableKind): string => (kind === "VIEW" ? `${name}${VIEW_SUFFIX}` : name);
+export const labelOf = (name: string, kind: TableKind): string => (kind === "VIEW" ? `${name}${VIEW_SUFFIX}` : name);
 
 function optionsOf(listing: TableListing, excludedTables: readonly string[]): TableOption[] {
   const excluded = new Set(excludedTables);

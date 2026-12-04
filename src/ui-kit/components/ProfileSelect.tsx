@@ -5,7 +5,7 @@ import { useProfileSelectSearch } from "../hooks/useProfileSelectSearch";
 import { FIRST_PROFILE_INDEX } from "../hooks/profileSelectNavigation";
 import { SearchInput } from "./ui/SearchInput";
 import { ProfileSelectOption } from "./ProfileSelectOption";
-import styles from "./ProfileSelect.module.css";
+import styles from "./SearchableDropdown.module.css";
 
 const NEW_CONNECTION_LABEL = "Nueva conexión (ingresar datos vacíos)...";
 const SEARCH_PLACEHOLDER = "Buscar conexión...";
@@ -75,7 +75,7 @@ export const ProfileSelect: React.FC<ProfileSelectProps> = ({
               label={NEW_CONNECTION_LABEL}
               isSelected={!activeProfileId}
               isHighlighted={search.activeIndex === 0}
-              onSelect={() => search.select("")}
+              onSelect={() => search.choose(0)}
             />
             {search.matchingProfiles.map((profile, index) => (
               <ProfileSelectOption
@@ -85,7 +85,7 @@ export const ProfileSelect: React.FC<ProfileSelectProps> = ({
                 label={profile.name}
                 isSelected={profile.id === activeProfileId}
                 isHighlighted={search.activeIndex === FIRST_PROFILE_INDEX + index}
-                onSelect={() => search.select(profile.id)}
+                onSelect={() => search.choose(FIRST_PROFILE_INDEX + index)}
               />
             ))}
           </div>

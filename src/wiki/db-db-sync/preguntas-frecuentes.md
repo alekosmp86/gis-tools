@@ -17,7 +17,7 @@ Faltan datos obligatorios en el formulario. Complete **Nombre de Base de Datos**
 
 ### La conexión falla o no encuentra la tabla
 
-Revise el servidor, el puerto y la contraseña. Verifique también el **esquema**: si la tabla no está en `public`, indique el esquema correcto. Confirme que su usuario tiene permiso para leer la tabla.
+Revise el servidor, el puerto y la contraseña. Verifique también el **esquema**: si la tabla no está en `public`, elija el esquema correcto en la lista. Confirme que su usuario tiene permiso para leer la tabla.
 
 ### ¿Se guarda mi contraseña?
 

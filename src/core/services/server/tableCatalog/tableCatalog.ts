@@ -34,6 +34,11 @@ const GEOMETRY_DATA_TYPE = /^geometry(?:\(|$)/i;
 
 const SCHEMA_EXISTS_SQL = "SELECT n.nspname AS schema_name FROM pg_catalog.pg_namespace n WHERE n.nspname = $1";
 
+const LIST_SCHEMAS_SQL = `SELECT n.nspname AS schema_name
+FROM pg_catalog.pg_namespace n
+WHERE n.nspname NOT LIKE 'pg\\_%' AND n.nspname <> 'information_schema'
+ORDER BY n.nspname`;
+
 const LIST_TABLES_SQL = `SELECT c.relname AS name,
   CASE WHEN c.relkind IN ('v', 'm') THEN 'VIEW' ELSE 'TABLE' END AS kind
 FROM pg_catalog.pg_class c
@@ -66,6 +71,11 @@ const toCatalogColumn = (row: Record<string, unknown>): DbColumnMetadata => ({
 });
 
 const byTableName = (left: CatalogTable, right: CatalogTable): number => left.name.localeCompare(right.name);
+
+export async function listSchemas(session: CatalogQuerySession): Promise<string[]> {
+  const listing = await session.query(LIST_SCHEMAS_SQL);
+  return listing.rows.map((row) => String(row.schema_name));
+}
 
 export async function listTables(session: CatalogQuerySession, schema: string): Promise<TableListing> {
   const existing = await session.query(SCHEMA_EXISTS_SQL, [schema]);
