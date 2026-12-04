@@ -112,6 +112,13 @@ export function useSearchableDropdown<TItem extends { name: string }>({
     }
   };
 
+  const handleContainerBlur = (event: React.FocusEvent) => {
+    const nextFocused = event.relatedTarget;
+    if (isOpen && nextFocused instanceof Node && !event.currentTarget.contains(nextFocused)) {
+      close();
+    }
+  };
+
   return {
     isOpen,
     query,
@@ -125,5 +132,6 @@ export function useSearchableDropdown<TItem extends { name: string }>({
     choose,
     handleSearchKeyDown,
     handleContainerKeyDown,
+    handleContainerBlur,
   };
 }

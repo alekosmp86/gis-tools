@@ -87,7 +87,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
         <span>{label}</span>
       </label>
 
-      <div className={fieldStyles.container} ref={containerRef} onKeyDown={search.handleContainerKeyDown}>
+      <div className={fieldStyles.container} ref={containerRef} onKeyDown={search.handleContainerKeyDown} onBlur={search.handleContainerBlur}>
         <button
           id={triggerId}
           ref={triggerRef}
