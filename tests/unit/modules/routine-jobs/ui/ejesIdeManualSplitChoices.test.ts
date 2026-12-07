@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { acceptedRequestOf, acceptKeysOf, carriedAcceptanceOf, pointChoicesOf } from "@/modules/routine-jobs/ui/ejes-ide/ejesAccept";
-import { initialEjesWizardStateFor, pointChoicesOfState, type EjesWizardState } from "@/modules/routine-jobs/ui/ejes-ide/ejesIdeWizardState";
+import { acceptedRequestOf } from "@/modules/routine-jobs/ui/ejes-ide/ejesAccept";
+import {
+  acceptKeysOfState,
+  carriedAcceptanceOfState,
+  ejesWizardReducer,
+  initialEjesWizardStateFor,
+  pointChoicesOfState,
+  renameChoicesOfState,
+  resultKeyOf,
+  type EjesWizardState,
+} from "@/modules/routine-jobs/ui/ejes-ide/ejesIdeWizardState";
 import type { EjesRunSnapshot } from "@/modules/routine-jobs/ui/ejes-ide/shared/ejesIdeRunStore";
 import { RunPhase } from "@/modules/routine-jobs/ui/shared/jobRunStore";
 import { DETAIL_LIST_LIMIT } from "@/modules/routine-jobs/jobs/shared/limits";
@@ -33,13 +42,16 @@ const splitRow = (overrides: Partial<EjesSplitRow> = {}): EjesSplitRow => ({
   ...overrides,
 });
 
-const snapshotWith = (splits: readonly EjesSplitRow[]): EjesRunSnapshot =>
-  ({
+const snapshotWith = (splits: readonly EjesSplitRow[]): EjesRunSnapshot => resultOf(ANALYSIS_KEY, JOB_ID, { splits });
+
+function resultOf(analysisKey: string, jobId: string, result: Record<string, unknown>): EjesRunSnapshot {
+  return {
     phase: RunPhase.DONE,
-    jobId: JOB_ID,
-    plan: { dryRun: true, ejesStaging: "stg.ejes", analysisKey: ANALYSIS_KEY },
-    job: { result: { splits } },
-  }) as unknown as EjesRunSnapshot;
+    jobId,
+    plan: { dryRun: true, ejesStaging: "stg.ejes", analysisKey },
+    job: { result: { splits: [], merges: [], plainRemovals: [], geoTwins: [], renamedStreets: [], fingerprint: { rows: 1, digest: "d1" }, ...result } },
+  } as unknown as EjesRunSnapshot;
+}
 
 const stateWithChoices = (pointChoices: { oldRef: string; pointId: string; newRef: string }[]): EjesWizardState => ({
   ...initialEjesWizardStateFor({ phase: RunPhase.IDLE }),
@@ -119,18 +131,60 @@ describe("pointChoicesOfState", () => {
 });
 
 describe("an acceptance carried over a re-analysis", () => {
-  const accepted = { analysisKey: "old", splits: ["944349"], plainRemovals: ["5"], merges: ["6"], twinRemovals: ["7"], pointChoices: [{ oldRef: "944349", pointId: "1", newRef: "9" }] };
+  const MERGE = { newRef: "6", idcalle: null, oldRefs: ["1", "2"], points: 0, coverage: null, oldLength: null, newLength: null, outsideLength: null };
+  const TWIN = { ref: "7", winnerRef: "3", partners: ["3"], removable: true };
+  const STREET = { idcalle: "8", currentNames: "CALLE A", newName: "CALLE A", names: ["CALLE A", "CALLE B"], sections: 1, ways: 1, multiName: true };
+  const shown = resultOf(ANALYSIS_KEY, JOB_ID, { merges: [MERGE], geoTwins: [TWIN], renamedStreets: [STREET] });
+  const accepted: EjesWizardState = {
+    ...initialEjesWizardStateFor({ phase: RunPhase.IDLE }),
+    acceptance: { analysisKey: RESULT_KEY, splits: [], plainRemovals: [], merges: ["6"], twinRemovals: ["7"], renamedStreets: ["8"], pointChoices: [], renamedNames: [{ idcalle: "8", name: "CALLE B" }] },
+  };
+  const carried = (): EjesWizardState => ({ ...accepted, acceptance: carriedAcceptanceOfState(accepted, shown) });
 
-  it("should keep the accepted splits and point choices only, for the next analysis", () => {
-    const carried = carriedAcceptanceOf(accepted);
+  it("should keep each accept and the chosen street name that the new result still shows unchanged", () => {
+    const next = resultOf("key-2", "job-2", { merges: [MERGE], geoTwins: [TWIN], renamedStreets: [STREET] });
 
-    expect(acceptKeysOf(carried, "new").splits).toEqual(["944349"]);
-    expect(acceptKeysOf(carried, "new").plainRemovals).toEqual([]);
-    expect(pointChoicesOf(carried, "new")).toEqual(accepted.pointChoices);
+    expect(acceptKeysOfState(carried(), next)).toMatchObject({ merges: ["6"], twinRemovals: ["7"], renamedStreets: ["8"] });
+    expect(renameChoicesOfState(carried(), next)).toEqual([{ idcalle: "8", name: "CALLE B" }]);
+  });
+
+  it("should drop an accept whose row changed, and a renamed street whose chosen name is no longer offered", () => {
+    const next = resultOf("key-2", "job-2", {
+      merges: [{ ...MERGE, oldRefs: ["1", "9"] }],
+      geoTwins: [{ ...TWIN, winnerRef: "4" }],
+      renamedStreets: [{ ...STREET, names: ["CALLE A", "CALLE C"] }],
+    });
+
+    expect(acceptKeysOfState(carried(), next)).toMatchObject({ merges: [], twinRemovals: [], renamedStreets: [] });
+  });
+
+  it("should not revive a dropped renamed street when a name is chosen for it", () => {
+    const next = resultOf("key-2", "job-2", { renamedStreets: [{ ...STREET, names: ["CALLE A", "CALLE C"] }] });
+    const chosen = ejesWizardReducer(carried(), {
+      type: "renameChoiceChanged",
+      analysisKey: resultKeyOf(next),
+      result: next.job?.result,
+      idcalle: "8",
+      name: "CALLE A",
+    });
+
+    expect(acceptKeysOfState(chosen, next).renamedStreets).toEqual([]);
+  });
+
+  it("should apply a hand accept on a new result whose staging digest changed", () => {
+    const OTHER = { ...MERGE, newRef: "9", oldRefs: ["4", "5"] };
+    const next = resultOf("key-2", "job-2", { merges: [MERGE, OTHER], fingerprint: { rows: 1, digest: "d2" } });
+    const accepted = ejesWizardReducer(carried(), {
+      type: "acceptChanged",
+      analysisKey: resultKeyOf(next),
+      result: next.job?.result,
+      change: { list: "merges", keys: ["9"], accepted: true },
+    });
+
+    expect(acceptKeysOfState(accepted, next).merges).toEqual(["9"]);
   });
 
   it("should carry nothing when nothing was decided", () => {
-    expect(carriedAcceptanceOf({ ...accepted, splits: [], pointChoices: [] })).toBeNull();
-    expect(carriedAcceptanceOf(null)).toBeNull();
+    expect(carriedAcceptanceOfState(initialEjesWizardStateFor({ phase: RunPhase.IDLE }), shown)).toBeNull();
   });
 });
