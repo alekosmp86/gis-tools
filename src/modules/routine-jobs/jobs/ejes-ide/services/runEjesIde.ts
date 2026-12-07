@@ -96,7 +96,10 @@ async function runPersistOnSession(session: RunSession, params: EjesParams, time
   // Ordered: the privileges are checked before the transaction takes the lock.
   // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
   const splitsAccepted = (params.accepted?.splits.length ?? 0) > 0;
-  const privilegeInfo = await timer.run(EJES_STEP.PRIVILEGES, () => assertEjesLoadReady(session, context, resolved.addressIssues, splitsAccepted));
+  const renamesAccepted = (params.accepted?.renamedStreets?.length ?? 0) > 0;
+  const privilegeInfo = await timer.run(EJES_STEP.PRIVILEGES, () =>
+    assertEjesLoadReady(session, context, resolved.addressIssues, splitsAccepted, renamesAccepted)
+  );
   // Ordered: the write transaction runs after the privilege checks, on the same pg client.
   // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
   const outcome = await runEjesPersistTransaction(session, params, context, timer);

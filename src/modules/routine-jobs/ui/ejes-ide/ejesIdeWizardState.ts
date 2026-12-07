@@ -9,7 +9,7 @@ import {
 } from "../../jobs/ejes-ide/constants";
 import { summaryOf } from "../../jobs/ejes-ide/domain/loadMapping";
 import { DETAIL_LIST_LIMIT } from "../../jobs/shared/limits";
-import type { EjesManualSplit, EjesTwinPick } from "../../jobs/ejes-ide/types";
+import type { EjesManualSplit, EjesResult, EjesTwinPick } from "../../jobs/ejes-ide/types";
 import { connectionBlockingReason, type ConnectionField } from "../shared/wizardConnection";
 import type { ClientConnection } from "../shared/clientTypes";
 import type {
@@ -21,7 +21,13 @@ import type {
 import { trimConnection } from "../shared/connectionProfiles";
 import {
   acceptanceAfter,
+  appliedKeysOf,
   carriedAcceptanceOf,
+  carryHoldsOn,
+  EjesAcceptList,
+  materializedAcceptance,
+  staleKeysOf,
+  offeredRenameChoicesOf,
   acceptedRequestOf,
   acceptKeysOf,
   ignoredRefsAfter,
@@ -85,9 +91,9 @@ export type EjesWizardAction =
   | { type: "slotTableChosen"; key: EjesTableRole; table: string; valid: boolean }
   | { type: "departmentChanged"; department: EjesDepartment | null }
   | { type: "confirmationChanged"; patch: Partial<EjesWizardState["confirmation"]> }
-  | { type: "acceptChanged"; analysisKey: string; change: EjesAcceptChange }
-  | { type: "pointChoicesChanged"; analysisKey: string; change: EjesPointChoicesChange }
-  | { type: "renameChoiceChanged"; analysisKey: string; idcalle: string; name: string | null }
+  | { type: "acceptChanged"; analysisKey: string; result: EjesResult | undefined; change: EjesAcceptChange }
+  | { type: "pointChoicesChanged"; analysisKey: string; result: EjesResult | undefined; change: EjesPointChoicesChange }
+  | { type: "renameChoiceChanged"; analysisKey: string; result: EjesResult | undefined; idcalle: string; name: string | null }
   | { type: "twinPickChanged"; change: EjesTwinPickChange }
   | { type: "manualSplitChanged"; change: EjesManualSplitChange }
   | { type: "manualSplitIgnoredChanged"; change: EjesIgnoredRefChange }
@@ -95,7 +101,7 @@ export type EjesWizardAction =
   | { type: "back" }
   | { type: "goTo"; step: EjesStep }
   | { type: "manualSplitsDropped"; oldRefs: readonly string[] }
-  | { type: "runStarted"; dryRun: boolean }
+  | { type: "runStarted"; carried: EjesAcceptance | null }
   | { type: "reset" };
 
 const STEP_ORDER: readonly EjesStep[] = [EjesStep.CONNECTION, EjesStep.TABLES, EjesStep.REVIEW, EjesStep.RESULT];
@@ -258,27 +264,32 @@ export function canLoadNow(state: EjesWizardState, snapshot: EjesRunSnapshot): b
 export const resultKeyOf = (snapshot: EjesRunSnapshot): string => JSON.stringify([snapshot.plan?.analysisKey ?? null, snapshot.jobId ?? null]);
 
 /** A section resolved by hand (manual split or twin pick) is part of that choice: it is never also accepted as a plain removal or twin removal. A manual split is accepted as a split, its point choices go with it. */
-/** The old `reftramo`s of the splits and merges this analysis lists; null when the list is cut at its limit, so nothing can be told to be missing. */
-const splitRefsOf = (snapshot: EjesRunSnapshot): ReadonlySet<string> | null => {
-  const result = snapshot.job?.result;
-  if (result === undefined || result.splits.length >= DETAIL_LIST_LIMIT || result.merges.length >= DETAIL_LIST_LIMIT) return null;
-  return new Set([...result.splits.map((split) => split.oldRef), ...result.merges.flatMap((merge) => merge.oldRefs)]);
-};
-
-/** A split accepted on an earlier analysis (carried over a re-analysis) that this one no longer lists is dropped: the load would stop on it. */
-const stillListed = (refs: ReadonlySet<string> | null, oldRef: string): boolean => refs === null || refs.has(oldRef);
-
 export const acceptKeysOfState = (state: EjesWizardState, snapshot: EjesRunSnapshot): EjesAcceptKeys => {
-  const listedRefs = splitRefsOf(snapshot);
-  const keys = acceptKeysOf(state.acceptance, resultKeyOf(snapshot));
+  const keys = appliedKeysOf(acceptKeysOf(state.acceptance, resultKeyOf(snapshot)), state.acceptance, snapshot.job?.result);
   const resolved = new Set([...state.manualSplits.map((split) => split.oldRef), ...state.twinPicks.map((pick) => pick.ref)]);
   const free = (refs: readonly string[]): string[] => refs.filter((ref) => !resolved.has(ref));
-  return { ...keys, splits: keys.splits.filter((oldRef) => stillListed(listedRefs, oldRef)), plainRemovals: free(keys.plainRemovals), twinRemovals: free(keys.twinRemovals) };
+  return { ...keys, plainRemovals: free(keys.plainRemovals), twinRemovals: free(keys.twinRemovals) };
+};
+
+export const carriedAcceptanceOfState = (state: EjesWizardState, snapshot: EjesRunSnapshot): EjesAcceptance | null => {
+  const result = snapshot.job?.result;
+  if (result === undefined) return state.acceptance;
+  return carriedAcceptanceOf(
+    {
+      keys: acceptKeysOfState(state, snapshot),
+      pointChoices: pointChoicesOfState(state, snapshot),
+      renamedNames: renameChoicesOfState(state, snapshot),
+    },
+    result
+  );
 };
 
 export const pointChoicesOfState = (state: EjesWizardState, snapshot: EjesRunSnapshot): readonly EjesPointChoiceKey[] => {
   const result = snapshot.job?.result;
-  const choices = pointChoicesOf(state.acceptance, resultKeyOf(snapshot));
+  const stale = staleKeysOf(state.acceptance, EjesAcceptList.SPLITS, result);
+  const choices = carryHoldsOn(state.acceptance, result)
+    ? pointChoicesOf(state.acceptance, resultKeyOf(snapshot)).filter((choice) => !stale.includes(choice.oldRef))
+    : [];
   if (result === undefined || result.splits.length >= DETAIL_LIST_LIMIT) return choices;
   const rows = new Map(result.splits.map((split) => [split.oldRef, split]));
   return choices.filter((choice) => {
@@ -288,7 +299,9 @@ export const pointChoicesOfState = (state: EjesWizardState, snapshot: EjesRunSna
 };
 
 export const renameChoicesOfState = (state: EjesWizardState, snapshot: EjesRunSnapshot): readonly EjesRenamedNameChoice[] =>
-  renameChoicesOf(state.acceptance, resultKeyOf(snapshot));
+  carryHoldsOn(state.acceptance, snapshot.job?.result)
+    ? offeredRenameChoicesOf(renameChoicesOf(state.acceptance, resultKeyOf(snapshot)), snapshot.job?.result)
+    : [];
 
 /** The real-run request, its summary taken from the finished dry-run and its accepted rows; null while "Cargar ahora" is not allowed. */
 export function ejesLoadRequestOf(state: EjesWizardState, snapshot: EjesRunSnapshot): EjesLoadRequest | null {
@@ -381,13 +394,16 @@ export function ejesWizardReducer(state: EjesWizardState, action: EjesWizardActi
     case "confirmationChanged":
       return { ...state, confirmation: { ...state.confirmation, ...action.patch } };
     case "acceptChanged":
-      return { ...state, acceptance: acceptanceAfter(state.acceptance, action.analysisKey, action.change) };
+      return { ...state, acceptance: acceptanceAfter(materializedAcceptance(state.acceptance, action.result), action.analysisKey, action.change) };
     case "pointChoicesChanged":
-      return { ...state, acceptance: pointChoicesAfter(state.acceptance, action.analysisKey, action.change) };
+      return { ...state, acceptance: pointChoicesAfter(materializedAcceptance(state.acceptance, action.result), action.analysisKey, action.change) };
     case "renameChoiceChanged":
       return {
         ...state,
-        acceptance: renameChoiceAfter(state.acceptance, action.analysisKey, { idcalle: action.idcalle, name: action.name }),
+        acceptance: renameChoiceAfter(materializedAcceptance(state.acceptance, action.result), action.analysisKey, {
+          idcalle: action.idcalle,
+          name: action.name,
+        }),
       };
     case "twinPickChanged":
       return { ...state, twinPicks: twinPicksAfter(state.twinPicks, action.change) };
@@ -404,7 +420,7 @@ export function ejesWizardReducer(state: EjesWizardState, action: EjesWizardActi
     case "manualSplitsDropped":
       return { ...state, manualSplits: state.manualSplits.filter((split) => !action.oldRefs.includes(split.oldRef)) };
     case "runStarted":
-      return { ...state, step: EjesStep.RESULT, acceptance: action.dryRun ? carriedAcceptanceOf(state.acceptance) : state.acceptance };
+      return { ...state, step: EjesStep.RESULT, acceptance: action.carried };
     case "reset":
       return initialEjesWizardState();
   }

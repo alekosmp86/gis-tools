@@ -147,14 +147,16 @@ export async function assertEjesLoadReady(
   session: CatalogQuerySession,
   context: EjesLoadContext,
   addressIssues: readonly string[],
-  splitsAccepted: boolean
+  splitsAccepted: boolean,
+  renamesAccepted: boolean
 ): Promise<string[]> {
   const issues: string[] = splitsAccepted ? [...addressIssues] : [];
   for (const role of EJES_LOAD_ROLES) {
     const target = context.targets[role];
+    const privileges = role === EJES_TABLE_ROLE.CIRCULATION_WAY && renamesAccepted ? [...LOAD_PRIVILEGES[role], "UPDATE"] : LOAD_PRIVILEGES[role];
     // One pg client: checks are awaited in turn, so they never overlap.
     // react-doctor-disable-next-line react-doctor/async-await-in-loop
-    issues.push(...(await tablePrivilegeIssues(session, target, LOAD_PRIVILEGES[role])));
+    issues.push(...(await tablePrivilegeIssues(session, target, privileges)));
     // react-doctor-disable-next-line react-doctor/async-await-in-loop
     issues.push(...(await tableAnyPrivilegeIssues(session, target, LOCK_PRIVILEGES, "para bloquear la tabla en la carga")));
     const inserted = INSERTED_COLUMNS[role];

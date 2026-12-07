@@ -122,8 +122,7 @@ Las listas de **Unidos**, **Calles renombradas** y **Gemelos por geometría** ti
 
 Las aceptaciones no requieren analizar de nuevo: se envían con **Cargar ahora**. **Analizar con mis elecciones** solo hace falta después de elegir copias o divisiones manuales.
 
-> [!WARNING]
-> Al volver a analizar se conservan las divisiones aceptadas y los destinos de sus puntos. Las aceptaciones de **Unidos**, **Calles renombradas** y **Gemelos por geometría** **se pierden**: márquelas de nuevo. Conviene elegir copias y divisiones manuales primero.
+Al volver a analizar se conservan las aceptaciones solo si los datos de origen no cambiaron y el caso es el mismo.
 
 ### Divisiones y reemplazos
 
@@ -240,7 +239,7 @@ La carga revisa los privilegios antes de escribir. Si falta alguno, no escribe n
 | Tabla | Privilegios |
 |---|---|
 | Tramos de calle | `SELECT`, `INSERT`, `UPDATE`, `DELETE` |
-| Vías de circulación | `SELECT`, `INSERT`, `UPDATE` (para renombrar calles) |
+| Vías de circulación | `SELECT`, `INSERT`; `UPDATE` si se aceptan calles renombradas |
 | Direcciones maestras | `SELECT`, `INSERT`, `DELETE` |
 | Puntos de acceso | `SELECT`, `UPDATE` |
 | Vértices de ruteo | `SELECT`, `INSERT`, `UPDATE`, `DELETE` |

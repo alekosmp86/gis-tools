@@ -1,8 +1,8 @@
 import { ACCEPTED_CHOICES_LIMIT, ACCEPTED_KEYS_LIMIT, REPLACEMENT_PIECES } from "../../jobs/ejes-ide/constants";
-import type { EjesCounts, EjesManualSplit, EjesRemovalRow, EjesRenamedStreetRow, EjesSplitRow, EjesTwinPick } from "../../jobs/ejes-ide/types";
+import type { EjesCounts, EjesManualSplit, EjesRemovalRow, EjesRenamedStreetRow, EjesResult, EjesSplitRow, EjesTwinPick } from "../../jobs/ejes-ide/types";
 import type { EjesAcceptedRequest, EjesManualSplitRequest, EjesPointChoiceRequest } from "./shared/ejesIdeClientTypes";
 import { EJES_ACCEPT_TEXT } from "./ejesAcceptTexts";
-import { renameChoiceOf, renamedStreetNeedsChoice, type EjesRenamedNameChoice } from "./ejesRenamedStreetsView";
+import { renameChoiceOf, renamedStreetNamesOf, renamedStreetNeedsChoice, type EjesRenamedNameChoice } from "./ejesRenamedStreetsView";
 import { EJES_SPLIT_REVIEW_TEXT } from "./splitReview/ejesSplitReviewTexts";
 
 export const EjesAcceptList = {
@@ -59,11 +59,24 @@ export interface EjesAcceptKeys {
   renamedStreets?: readonly string[];
 }
 
-/** The accepted keys, the point choices, and the analysis they were accepted on: a different analysis key means none of them apply. */
+export interface EjesCarriedContent {
+  list: EjesAcceptList;
+  key: string;
+  content: string;
+}
+
 export interface EjesAcceptance extends EjesAcceptKeys {
   analysisKey: string;
   pointChoices: readonly EjesPointChoiceKey[];
   renamedNames?: readonly EjesRenamedNameChoice[];
+  carriedContent?: readonly EjesCarriedContent[];
+  carriedDigest?: string;
+}
+
+export interface EjesAcceptedView {
+  keys: EjesAcceptKeys;
+  pointChoices: readonly EjesPointChoiceKey[];
+  renamedNames: readonly EjesRenamedNameChoice[];
 }
 
 export interface EjesAcceptChange {
@@ -141,11 +154,159 @@ const CARRIED_ANALYSIS_KEY = "carried";
 const isForAnalysis = (acceptance: EjesAcceptance, analysisKey: string): boolean =>
   acceptance.analysisKey === analysisKey || acceptance.analysisKey === CARRIED_ANALYSIS_KEY;
 
-/** What a re-analysis keeps: the accepted splits and their point choices, so repeating the analysis for a manual edit does not repeat that work. */
-export const carriedAcceptanceOf = (acceptance: EjesAcceptance | null): EjesAcceptance | null =>
-  acceptance === null || (acceptance.splits.length === 0 && acceptance.pointChoices.length === 0)
-    ? null
-    : { ...NO_ACCEPT_KEYS, analysisKey: CARRIED_ANALYSIS_KEY, splits: acceptance.splits, pointChoices: acceptance.pointChoices };
+const ACCEPT_LISTS: readonly EjesAcceptList[] = Object.values(EjesAcceptList);
+
+function acceptContentOf(result: EjesResult, list: EjesAcceptList, key: string, renamedNames: readonly EjesRenamedNameChoice[]): string | null {
+  switch (list) {
+    case EjesAcceptList.SPLITS: {
+      const row = result.splits.find((split) => split.oldRef === key);
+      return row === undefined
+        ? null
+        : JSON.stringify([
+            row.idcalle,
+            row.newRefs,
+            row.points,
+            row.refPoints,
+            row.autoPoints,
+            row.reviewPoints,
+            row.noGeometryPoints,
+            row.farPoints,
+            row.heldReason,
+            row.incompleteReview,
+            row.manual,
+            row.coverage,
+            row.oldLength,
+            row.newLength,
+            row.outsideLength,
+          ]);
+    }
+    case EjesAcceptList.PLAIN_REMOVALS: {
+      const row = result.plainRemovals.find((removal) => removal.ref === key);
+      return row === undefined || !isPlainRemovalAcceptable(row) ? null : JSON.stringify([row.idcalle, row.points]);
+    }
+    case EjesAcceptList.MERGES: {
+      const row = result.merges.find((merge) => merge.newRef === key);
+      return row === undefined
+        ? null
+        : JSON.stringify([
+            row.idcalle,
+            [...row.oldRefs].sort(),
+            row.points,
+            row.coverage,
+            row.oldLength,
+            row.newLength,
+            row.outsideLength,
+          ]);
+    }
+    case EjesAcceptList.TWIN_REMOVALS: {
+      const row = result.geoTwins.find((twin) => twin.ref === key);
+      return row === undefined || !row.removable
+        ? null
+        : JSON.stringify([
+            row.idcalle,
+            row.groupKey,
+            row.role,
+            row.inCarto,
+            row.removable,
+            row.points,
+            row.pointsById,
+            row.winnerRef,
+            row.winnerPoints,
+            row.winnerLength,
+            row.winnerFuente,
+            row.winnerInCarto,
+            [...row.partners].sort(),
+          ]);
+    }
+    case EjesAcceptList.RENAMED_STREETS: {
+      const row = result.renamedStreets.find((street) => street.idcalle === key);
+      if (row === undefined) return null;
+      const chosen = renameChoiceOf(renamedNames, key)?.name;
+      if (chosen !== undefined) return renamedStreetNamesOf(row).includes(chosen) ? chosen : null;
+      return JSON.stringify(renamedStreetNamesOf(row));
+    }
+  }
+}
+
+export function offeredRenameChoicesOf(
+  choices: readonly EjesRenamedNameChoice[],
+  result: EjesResult | undefined
+): readonly EjesRenamedNameChoice[] {
+  if (result === undefined) return choices;
+  return choices.filter((choice) => {
+    const row = result.renamedStreets.find((street) => street.idcalle === choice.idcalle);
+    return row !== undefined && renamedStreetNamesOf(row).includes(choice.name);
+  });
+}
+
+export function carriedAcceptanceOf(view: EjesAcceptedView, result: EjesResult): EjesAcceptance | null {
+  const carriedContent = ACCEPT_LISTS.flatMap((list) =>
+    acceptedKeysOfList(view.keys, list).flatMap((key) => {
+      const content = acceptContentOf(result, list, key, view.renamedNames);
+      return content === null ? [] : [{ list, key, content }];
+    })
+  );
+  if (carriedContent.length === 0 && view.pointChoices.length === 0) return null;
+  const keysOf = (list: EjesAcceptList): string[] => carriedContent.filter((entry) => entry.list === list).map((entry) => entry.key);
+  return {
+    ...NO_ACCEPT_KEYS,
+    analysisKey: CARRIED_ANALYSIS_KEY,
+    splits: keysOf(EjesAcceptList.SPLITS),
+    plainRemovals: keysOf(EjesAcceptList.PLAIN_REMOVALS),
+    merges: keysOf(EjesAcceptList.MERGES),
+    twinRemovals: keysOf(EjesAcceptList.TWIN_REMOVALS),
+    renamedStreets: keysOf(EjesAcceptList.RENAMED_STREETS),
+    pointChoices: view.pointChoices,
+    renamedNames: view.renamedNames,
+    carriedContent,
+    carriedDigest: result.fingerprint.digest,
+  };
+}
+
+export const carryHoldsOn = (acceptance: EjesAcceptance | null, result: EjesResult | undefined): boolean =>
+  acceptance?.carriedDigest === undefined || result === undefined || result.fingerprint.digest === acceptance.carriedDigest;
+
+export function appliedKeysOf(keys: EjesAcceptKeys, acceptance: EjesAcceptance | null, result: EjesResult | undefined): EjesAcceptKeys {
+  if (acceptance === null || result === undefined) return keys;
+  if (!carryHoldsOn(acceptance, result)) return { splits: [], plainRemovals: [], merges: [], twinRemovals: [], renamedStreets: [] };
+  const carried = acceptance.carriedContent ?? [];
+  const applies = (list: EjesAcceptList, key: string): boolean => {
+    const entry = carried.find((candidate) => candidate.list === list && candidate.key === key);
+    return entry === undefined || acceptContentOf(result, list, key, acceptance.renamedNames ?? []) === entry.content;
+  };
+  return {
+    splits: keys.splits.filter((key) => applies(EjesAcceptList.SPLITS, key)),
+    plainRemovals: keys.plainRemovals.filter((key) => applies(EjesAcceptList.PLAIN_REMOVALS, key)),
+    merges: keys.merges.filter((key) => applies(EjesAcceptList.MERGES, key)),
+    twinRemovals: keys.twinRemovals.filter((key) => applies(EjesAcceptList.TWIN_REMOVALS, key)),
+    renamedStreets: keys.renamedStreets?.filter((key) => applies(EjesAcceptList.RENAMED_STREETS, key)),
+  };
+}
+
+export function staleKeysOf(acceptance: EjesAcceptance | null, list: EjesAcceptList, result: EjesResult | undefined): string[] {
+  if (acceptance === null || result === undefined) return [];
+  const applied = acceptedKeysOfList(appliedKeysOf(acceptance, acceptance, result), list);
+  return acceptedKeysOfList(acceptance, list).filter((key) => !applied.includes(key));
+}
+
+export function materializedAcceptance(acceptance: EjesAcceptance | null, result: EjesResult | undefined): EjesAcceptance | null {
+  if (acceptance === null || result === undefined || acceptance.carriedContent === undefined) return acceptance;
+  const applied = appliedKeysOf(acceptance, acceptance, result);
+  const staleRenames = staleKeysOf(acceptance, EjesAcceptList.RENAMED_STREETS, result);
+  const staleSplits = staleKeysOf(acceptance, EjesAcceptList.SPLITS, result);
+  return {
+    ...acceptance,
+    splits: applied.splits,
+    plainRemovals: applied.plainRemovals,
+    merges: applied.merges,
+    twinRemovals: applied.twinRemovals,
+    renamedStreets: applied.renamedStreets,
+    pointChoices: acceptance.pointChoices.filter((choice) => !staleSplits.includes(choice.oldRef)),
+    renamedNames: (acceptance.renamedNames ?? []).filter((choice) => !staleRenames.includes(choice.idcalle)),
+    carriedContent: [],
+    carriedDigest: undefined,
+  };
+}
 
 export function acceptKeysOf(acceptance: EjesAcceptance | null, analysisKey: string | undefined): EjesAcceptKeys {
   if (acceptance === null || analysisKey === undefined || !isForAnalysis(acceptance, analysisKey)) return NO_ACCEPT_KEYS;
@@ -216,10 +377,13 @@ function currentOf(acceptance: EjesAcceptance | null, analysisKey: string): Ejes
   return { analysisKey, ...NO_ACCEPT_KEYS, pointChoices: NO_POINT_CHOICES };
 }
 
+const withoutCarried = (entries: readonly EjesCarriedContent[] | undefined, list: EjesAcceptList, keys: readonly string[]): EjesCarriedContent[] =>
+  (entries ?? []).filter((entry) => entry.list !== list || !keys.includes(entry.key));
+
 export function acceptanceAfter(acceptance: EjesAcceptance | null, analysisKey: string, change: EjesAcceptChange): EjesAcceptance {
   const current = currentOf(acceptance, analysisKey);
   const next = keysAfter(acceptedKeysOfList(current, change.list), change.keys, change.accepted).keys;
-  return { ...current, [change.list]: next };
+  return { ...current, [change.list]: next, carriedContent: withoutCarried(current.carriedContent, change.list, change.keys) };
 }
 
 /** Sets or clears the name of one renamed street. Clearing it also unaccepts the street: it is never sent without a name. */
@@ -233,7 +397,11 @@ export function renameChoiceAfter(acceptance: EjesAcceptance | null, analysisKey
       accepted: false,
     });
   }
-  return { ...current, renamedNames: [...others, { idcalle: change.idcalle, name: change.name }] };
+  return {
+    ...current,
+    renamedNames: [...others, { idcalle: change.idcalle, name: change.name }],
+    carriedContent: withoutCarried(current.carriedContent, EjesAcceptList.RENAMED_STREETS, [change.idcalle]),
+  };
 }
 
 /** Sets and clears the choices of one split. A split accepted before, that no longer holds every choice it needs, is taken out of the accepted splits. */

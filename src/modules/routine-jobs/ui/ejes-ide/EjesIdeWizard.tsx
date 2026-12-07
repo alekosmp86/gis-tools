@@ -16,6 +16,7 @@ import {
   canLoadNow,
   loadBlockedReasonOf,
   acceptKeysOfState,
+  carriedAcceptanceOfState,
   pointChoicesOfState,
   renameChoicesOfState,
   resultKeyOf,
@@ -85,7 +86,7 @@ export const EjesIdeWizard: React.FC = () => {
 
   const startRun = (request: EjesStartRequest) => {
     void runStore.start(request);
-    dispatch({ type: "runStarted", dryRun: request.dryRun });
+    dispatch({ type: "runStarted", carried: carriedAcceptanceOfState(state, snapshot) });
   };
 
   const analyzeNow = () => startRun(ejesAnalysisRequestOf(state));
@@ -166,10 +167,17 @@ export const EjesIdeWizard: React.FC = () => {
               pointChoices: pointChoicesOfState(state, snapshot),
               renameChoices: renameChoicesOfState(state, snapshot),
               onRenameChoiceChange: (change) =>
-                dispatch({ type: "renameChoiceChanged", analysisKey: resultKeyOf(snapshot), idcalle: change.idcalle, name: change.name }),
-              onChange: (change) => dispatch({ type: "acceptChanged", analysisKey: resultKeyOf(snapshot), change }),
+                dispatch({
+                  type: "renameChoiceChanged",
+                  analysisKey: resultKeyOf(snapshot),
+                  result: snapshot.job?.result,
+                  idcalle: change.idcalle,
+                  name: change.name,
+                }),
+              onChange: (change) =>
+                dispatch({ type: "acceptChanged", analysisKey: resultKeyOf(snapshot), result: snapshot.job?.result, change }),
               onPointChoicesChange: (change) =>
-                dispatch({ type: "pointChoicesChanged", analysisKey: resultKeyOf(snapshot), change }),
+                dispatch({ type: "pointChoicesChanged", analysisKey: resultKeyOf(snapshot), result: snapshot.job?.result, change }),
               twinPicks: state.twinPicks,
               onTwinPickChange: (change) => dispatch({ type: "twinPickChanged", change }),
               manualSplits: state.manualSplits,
