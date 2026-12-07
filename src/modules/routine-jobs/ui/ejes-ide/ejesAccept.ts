@@ -235,7 +235,7 @@ export function offeredRenameChoicesOf(
   if (result === undefined) return choices;
   return choices.filter((choice) => {
     const row = result.renamedStreets.find((street) => street.idcalle === choice.idcalle);
-    return row !== undefined && renamedStreetNamesOf(row).includes(choice.name);
+    return row !== undefined && new Set(renamedStreetNamesOf(row)).has(choice.name);
   });
 }
 
@@ -285,15 +285,15 @@ export function appliedKeysOf(keys: EjesAcceptKeys, acceptance: EjesAcceptance |
 
 export function staleKeysOf(acceptance: EjesAcceptance | null, list: EjesAcceptList, result: EjesResult | undefined): string[] {
   if (acceptance === null || result === undefined) return [];
-  const applied = acceptedKeysOfList(appliedKeysOf(acceptance, acceptance, result), list);
-  return acceptedKeysOfList(acceptance, list).filter((key) => !applied.includes(key));
+  const applied = new Set(acceptedKeysOfList(appliedKeysOf(acceptance, acceptance, result), list));
+  return acceptedKeysOfList(acceptance, list).filter((key) => !applied.has(key));
 }
 
 export function materializedAcceptance(acceptance: EjesAcceptance | null, result: EjesResult | undefined): EjesAcceptance | null {
   if (acceptance === null || result === undefined || acceptance.carriedContent === undefined) return acceptance;
   const applied = appliedKeysOf(acceptance, acceptance, result);
-  const staleRenames = staleKeysOf(acceptance, EjesAcceptList.RENAMED_STREETS, result);
-  const staleSplits = staleKeysOf(acceptance, EjesAcceptList.SPLITS, result);
+  const staleRenames = new Set(staleKeysOf(acceptance, EjesAcceptList.RENAMED_STREETS, result));
+  const staleSplits = new Set(staleKeysOf(acceptance, EjesAcceptList.SPLITS, result));
   return {
     ...acceptance,
     splits: applied.splits,
@@ -301,8 +301,8 @@ export function materializedAcceptance(acceptance: EjesAcceptance | null, result
     merges: applied.merges,
     twinRemovals: applied.twinRemovals,
     renamedStreets: applied.renamedStreets,
-    pointChoices: acceptance.pointChoices.filter((choice) => !staleSplits.includes(choice.oldRef)),
-    renamedNames: (acceptance.renamedNames ?? []).filter((choice) => !staleRenames.includes(choice.idcalle)),
+    pointChoices: acceptance.pointChoices.filter((choice) => !staleSplits.has(choice.oldRef)),
+    renamedNames: (acceptance.renamedNames ?? []).filter((choice) => !staleRenames.has(choice.idcalle)),
     carriedContent: [],
     carriedDigest: undefined,
   };
@@ -378,7 +378,10 @@ function currentOf(acceptance: EjesAcceptance | null, analysisKey: string): Ejes
 }
 
 const withoutCarried = (entries: readonly EjesCarriedContent[] | undefined, list: EjesAcceptList, keys: readonly string[]): EjesCarriedContent[] =>
-  (entries ?? []).filter((entry) => entry.list !== list || !keys.includes(entry.key));
+  {
+    const removed = new Set(keys);
+    return (entries ?? []).filter((entry) => entry.list !== list || !removed.has(entry.key));
+  };
 
 export function acceptanceAfter(acceptance: EjesAcceptance | null, analysisKey: string, change: EjesAcceptChange): EjesAcceptance {
   const current = currentOf(acceptance, analysisKey);

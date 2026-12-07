@@ -286,9 +286,9 @@ export const carriedAcceptanceOfState = (state: EjesWizardState, snapshot: EjesR
 
 export const pointChoicesOfState = (state: EjesWizardState, snapshot: EjesRunSnapshot): readonly EjesPointChoiceKey[] => {
   const result = snapshot.job?.result;
-  const stale = staleKeysOf(state.acceptance, EjesAcceptList.SPLITS, result);
+  const stale = new Set(staleKeysOf(state.acceptance, EjesAcceptList.SPLITS, result));
   const choices = carryHoldsOn(state.acceptance, result)
-    ? pointChoicesOf(state.acceptance, resultKeyOf(snapshot)).filter((choice) => !stale.includes(choice.oldRef))
+    ? pointChoicesOf(state.acceptance, resultKeyOf(snapshot)).filter((choice) => !stale.has(choice.oldRef))
     : [];
   if (result === undefined || result.splits.length >= DETAIL_LIST_LIMIT) return choices;
   const rows = new Map(result.splits.map((split) => [split.oldRef, split]));
