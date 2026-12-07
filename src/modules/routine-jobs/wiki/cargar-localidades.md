@@ -9,6 +9,21 @@ parent: index
 
 Esta etapa inserta las localidades nuevas y actualiza las geometrías de las que cambiaron, en una o dos tablas de localidades de destino.
 
+> [!WARNING]
+> Antes de usar esta etapa, `bdj_carto.catastro_paislocalidades` **debe estar cargada**, y la [etapa 1](cargar-padrones.md) debe haber generado la tabla de padrones.
+
+## Cargar el staging
+
+El archivo es `paislocalidades_shp.zip`, de la fuente **Shapes del parcelario rural y urbano**. Cárguelo con **DB vs. Shapefile** en modo **Reemplazo completo** en `bdj_carto.catastro_paislocalidades`, con los mismos pasos que [en la etapa 1](cargar-padrones.md#cargar-el-staging):
+
+| Campo del shapefile | Columna de la tabla |
+|---|---|
+| `CODDEPTO` | `coddepto` |
+| `LOCALIDAD` | `localidad` |
+| geometría | `geom` |
+
+No mapee `gid` ni `fechacarga`.
+
 ## De dónde salen los datos
 
 En el paso **Tablas** se eligen tres tablas de origen:

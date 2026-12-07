@@ -9,10 +9,37 @@ parent: index
 
 Esta etapa carga el padrón a partir de las dos tablas catastrales de origen, la **rural** y la **urbana**, y escribe el resultado en una **tabla destino**. Esa tabla destino es la **tabla de staging de padrones** (por ejemplo `catastro_paispadron_stg`). Se hace una vez por mes, cuando las tablas de origen se actualizan.
 
-Antes de empezar, las tablas rural y urbana (`pais*`) tienen que estar cargadas en la base con la herramienta de sincronización de shapefiles en modo de reemplazo.
-
 > [!WARNING]
 > Las tablas de staging `catastro_paisrural` y `catastro_paisurbano` **deben estar cargadas antes** de cargar los padrones: el padrón se genera a partir de ellas. Complete ese paso primero.
+
+## Cargar el staging
+
+Los archivos son `paisrural_shp.zip` y `paisurbano_shp.zip`, de la fuente **Shapes del parcelario rural y urbano** (Dirección Nacional de Catastro). Cargue cada uno por separado:
+
+1. Abra **DB vs. Shapefile**, conecte la base y elija el esquema `bdj_carto` y la tabla destino.
+2. En **Capa Espacial**, use la pestaña **Catálogo Cartográfico** y elija el archivo (o súbalo desde su PC).
+3. Elija el modo **Reemplazo completo**. Vacía la tabla y la vuelve a llenar.
+4. En **Mapeo de Columnas**, asigne los campos como indica la tabla. La geometría va a `geom`.
+5. Ejecute el reemplazo.
+
+| Campo del shapefile rural | Columna de `catastro_paisrural` |
+|---|---|
+| `NOMDEPTO`, `CODDEPTO`, `PADRON`, `SECCAT`, `LAMINA`, `AREAHA`, `AREAMC` | la del mismo nombre |
+| `CUADRICULA` | `caudricula` (así se llama la columna) |
+| `VALCAT` | sin mapear |
+
+| Campo del shapefile urbano | Columna de `catastro_paisurbano` |
+|---|---|
+| `NOMDEPTO`, `CODDEPTO`, `NOMLOCCAT`, `CODLOCCAT`, `PADRON`, `NUMCARCAT`, `NUMMANCAT` | la del mismo nombre |
+| `REGIMEN` | `tiporegime` |
+| `AREA` | sin mapear |
+
+No mapee `gid` ni `fechacarga`: la base los completa sola. Al terminar, compruebe que las dos tablas tienen filas y geometría:
+
+```sql
+SELECT count(*), count(geom), max(fechacarga) FROM bdj_carto.catastro_paisrural;
+SELECT count(*), count(geom), max(fechacarga) FROM bdj_carto.catastro_paisurbano;
+```
 
 > [!NOTE]
 > Esta etapa unifica las claves duplicadas del padrón en la tabla de staging. Las etapas siguientes (cargar localidades y actualizar padrones) deben leer **la tabla de staging**, no la tabla original `catastro_paispadron`.

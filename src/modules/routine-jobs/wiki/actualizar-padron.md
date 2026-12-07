@@ -13,6 +13,9 @@ Esta etapa toma cada padrón de la tabla de origen (la de la etapa 1), lo resuel
 - los padrones que ya existen y cuya geometría cambió se **actualizan**: solo cambia la geometría, y solo si la opción **Actualizar geometrías** está activada;
 - **nada se borra ni se renumera**. Los padrones que están en la tabla de destino pero ya no aparecen en el origen se cuentan y se listan, nunca se tocan.
 
+> [!WARNING]
+> La tabla de origen **debe estar poblada antes**. No se carga a mano: la genera la [etapa 1](cargar-padrones.md) a partir del [staging del catastro](cargar-padrones.md#cargar-el-staging).
+
 ## Pasos
 
 La conexión ya se pidió al entrar al trabajo. Los pasos son **Tablas**, **Opciones**, **Revisar** y **Resultado**.

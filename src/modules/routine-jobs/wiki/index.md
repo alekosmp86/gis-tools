@@ -10,11 +10,24 @@ Esta herramienta reúne los trabajos de base de datos que se repiten cada mes. S
 
 Se abre desde el portal, en la tarjeta **Trabajos de rutina**, o desde el menú. **Cargas de Coberturas** también se abre desde esta lista de Trabajos de rutina (y sigue teniendo su propia página). La página lista los trabajos; con **Abrir** se entra al trabajo y con **Volver a la lista** se regresa.
 
+## Antes de empezar: cargar el staging
+
+> [!WARNING]
+> Los trabajos **no descargan ni cargan los datos de origen**. Las tablas de staging deben estar pobladas **antes** de usarlos; si no, trabajan con datos viejos o vacíos.
+
+| Tabla de staging | Archivo de origen | La usa |
+|---|---|---|
+| `bdj_carto.catastro_paisrural` | `paisrural_shp.zip` | Etapa 1 |
+| `bdj_carto.catastro_paisurbano` | `paisurbano_shp.zip` | Etapa 1 |
+| `bdj_carto.catastro_paislocalidades` | `paislocalidades_shp.zip` | Etapa 2 |
+
+Las tres se cargan con **DB vs. Shapefile** en modo **Reemplazo completo**. El paso a paso y el mapeo de columnas están en [Cargar padrones](cargar-padrones.md#cargar-el-staging) (rural y urbana) y en [Cargar localidades](cargar-localidades.md#cargar-el-staging).
+
 ## El orden del mes
 
 | Orden | Qué se hace | Dónde |
 |---|---|---|
-| Antes | Cargar los shapefiles `pais*` en la base | Herramienta de sincronización de shapefiles (**fuera** de este trabajo) |
+| Antes | Cargar el staging (`catastro_paisrural`, `catastro_paisurbano` y `catastro_paislocalidades`) | **DB vs. Shapefile** (**fuera** de este trabajo) |
 | Etapa 1 | [Cargar padrones](cargar-padrones.md) | Este trabajo |
 | Etapa 2 | [Cargar localidades](cargar-localidades.md) | Este trabajo |
 | Etapa 3 | [Actualizar unidades territoriales](unidad-territorial.md), con la opción de direcciones maestras | Este trabajo |
