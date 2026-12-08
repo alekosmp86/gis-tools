@@ -16,4 +16,7 @@ export const secondsText = (seconds: number): string => `${seconds.toFixed(DECIM
 export const megabytesText = (bytes: number): string =>
   `${(bytes / BYTES_PER_MEGABYTE).toFixed(MEGABYTE_DECIMAL_PLACES).replace(".", ",")} ${MEGABYTE_SUFFIX}`;
 
+export const textOr = (value: string | undefined, fallback: string): string =>
+  value !== undefined && value.trim() !== "" ? value : fallback;
+
 export const textOrNoData = (value: string | null): string => value ?? NO_DATA_TEXT;

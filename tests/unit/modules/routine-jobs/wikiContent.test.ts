@@ -17,6 +17,7 @@ const EXPECTED_PAGES = [
   "ejes-calles",
   "descargar-informe",
   "solucion-de-problemas",
+  "plan-ftth",
 ];
 const TOPIC_PAGES = EXPECTED_PAGES.slice(1);
 const INDEX_LINK = /\]\(([a-z0-9-]+)\.md\)/g;

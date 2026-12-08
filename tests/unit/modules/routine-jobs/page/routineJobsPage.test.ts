@@ -8,18 +8,22 @@ import { expectHelpLinkNotNested, expectSingleHelpLink } from "../../../ui-kit/h
 
 const ROUTE = "/tools/m/routine-jobs";
 
+const escapeHtml = (text: string): string => text.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
 const renderDashboard = (props: { selectedJobId?: string } = {}): string =>
   renderToStaticMarkup(React.createElement(RoutineJobsDashboard, props));
 
 const countOf = (html: string, needle: string): number => html.split(needle).length - 1;
 
 describe("ROUTINE_JOBS", () => {
-  it("AP-35: should list Carga de padrones first, then ejes de calles and centros ANEP", () => {
-    expect(ROUTINE_JOBS).toHaveLength(3);
+  it("AP-35: should list Carga de padrones first, then ejes de calles, centros ANEP and Plan FTTH", () => {
+    expect(ROUTINE_JOBS).toHaveLength(4);
     expect(ROUTINE_JOBS[0].id).toBe("actualizacion-mensual-carto");
     expect(ROUTINE_JOBS[0].title).toBe("Carga de padrones");
     expect(ROUTINE_JOBS[2].id).toBe("centros-anep");
     expect(ROUTINE_JOBS[2].title).toBe("Carga de centros ANEP");
+    expect(ROUTINE_JOBS[3].id).toBe("plan-ftth");
+    expect(ROUTINE_JOBS[3].title).toBe("Carga Plan FTTH (KML)");
   });
 
   it("AC-33: should give every job a non-empty Spanish description and a unique id", () => {
@@ -41,7 +45,7 @@ describe("RoutineJobsDashboard", () => {
 
     for (const job of ROUTINE_JOBS) {
       expect(html, job.id).toContain(job.title);
-      expect(html, job.id).toContain(job.description);
+      expect(html, job.id).toContain(escapeHtml(job.description));
     }
   });
 

@@ -17,24 +17,10 @@ import { Button } from "@/ui-kit/components/ui/Button";
 import acceptStyles from "./EjesAccept.module.css";
 import { EJES_TWIN_PICK_TEXT } from "./ejesTwinPickTexts";
 import { ManualSplitModal } from "./manualSplit/ManualSplitModal";
-import { KpiCards, OutcomeBanners, SectionTitle, TimingsSection } from "../shared/ReportParts";
+import { KpiCards, OutcomeBanners, ListSection, SectionTitle, TimingsSection } from "../shared/ReportParts";
 import sharedStyles from "../shared/ReportShared.module.css";
 
 const ALL_INDICATORS_TITLE = "Todos los indicadores";
-
-function TextList({ title, items }: { title: string; items: string[] }) {
-  if (items.length === 0) return null;
-  return (
-    <section className={sharedStyles.section}>
-      <SectionTitle>{title}</SectionTitle>
-      <ul className={sharedStyles.list}>
-        {items.map((item) => (
-          <li key={item}>{item}</li>
-        ))}
-      </ul>
-    </section>
-  );
-}
 
 function withListState(current: ReadonlySet<EjesListKey>, list: EjesListKey, open: boolean): Set<EjesListKey> {
   const next = new Set(current);
@@ -78,8 +64,8 @@ export const EjesIdeReport: React.FC<EjesIdeReportProps> = ({ result, department
     <div className={sharedStyles.report}>
       <OutcomeBanners banners={[...scopeBannersOf(department), ...view.banners]} />
       <EjesSummaryStrip items={view.strip} openLists={openLists} onSelect={selectList} />
-      <TextList title="Bloqueos para la carga" items={view.blockers} />
-      <TextList title="Privilegios de escritura (información del análisis)" items={view.privilegeInfo} />
+      <ListSection title="Bloqueos para la carga" items={view.blockers} />
+      <ListSection title="Privilegios de escritura (información del análisis)" items={view.privilegeInfo} />
       {accept !== undefined && (result.twinUndecided.length > 0 || accept.twinPicks.length > 0) && (
         <TwinPicksPanel
           picks={accept.twinPicks}
@@ -110,8 +96,8 @@ export const EjesIdeReport: React.FC<EjesIdeReportProps> = ({ result, department
         splitBase={splitBase}
         onResolveRemoval={accept === undefined ? undefined : openManual}
       />
-      <TextList title="Tipos de vialidad fuera de la tabla" items={view.unknownTipos} />
-      <TextList title="Fuentes fuera de la tabla" items={view.unknownFuentes} />
+      <ListSection title="Tipos de vialidad fuera de la tabla" items={view.unknownTipos} />
+      <ListSection title="Fuentes fuera de la tabla" items={view.unknownFuentes} />
       <CollapsibleSection summary={ALL_INDICATORS_TITLE}>
         {view.kpiGroups.map((group) => (
           <section key={group.title} className={sharedStyles.section}>

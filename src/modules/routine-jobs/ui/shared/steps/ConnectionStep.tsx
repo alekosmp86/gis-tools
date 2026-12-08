@@ -32,6 +32,7 @@ export interface ConnectionStepProps {
   onDeleteProfile: (profileId: string) => void;
   blockingReason: string | null;
   note?: React.ReactNode;
+  extraField?: React.ReactNode;
 }
 
 export const ConnectionStep: React.FC<ConnectionStepProps> = ({
@@ -44,6 +45,7 @@ export const ConnectionStep: React.FC<ConnectionStepProps> = ({
   onDeleteProfile,
   blockingReason,
   note,
+  extraField,
 }) => {
   const [profileName, setProfileName] = useState("");
   const canSave = profileName.trim() !== "";
@@ -83,6 +85,7 @@ export const ConnectionStep: React.FC<ConnectionStepProps> = ({
             onChange={(value) => onFieldChange(field, value)}
           />
         ))}
+        {extraField}
       </div>
 
       <div className={styles.row}>

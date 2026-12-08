@@ -12,7 +12,16 @@ import { MonthlyCartoUpdate } from "../monthly-carto/MonthlyCartoUpdate";
 import { EjesCallesWizard } from "../ejes-calles/EjesCallesWizard";
 import { EjesIdeWizard } from "../ejes-ide/EjesIdeWizard";
 import { CentrosAnepWizard } from "../centros-anep/CentrosAnepWizard";
-import { CENTROS_ANEP_JOB_ID, EJES_CALLES_JOB_ID, EJES_IDE_JOB_ID, MONTHLY_CARTO_JOB_ID, ROUTINE_JOBS, type RoutineJob } from "./jobs";
+import { PlanFtthWizard } from "../plan-ftth/PlanFtthWizard";
+import {
+  CENTROS_ANEP_JOB_ID,
+  EJES_CALLES_JOB_ID,
+  EJES_IDE_JOB_ID,
+  MONTHLY_CARTO_JOB_ID,
+  PLAN_FTTH_JOB_ID,
+  ROUTINE_JOBS,
+  type RoutineJob,
+} from "./jobs";
 import styles from "./RoutineJobsDashboard.module.css";
 
 const PAGE_TITLE = "Trabajos de rutina";
@@ -28,6 +37,7 @@ const JOB_VIEWS: Partial<Record<string, React.FC>> = {
   [EJES_CALLES_JOB_ID]: EjesCallesWizard,
   [EJES_IDE_JOB_ID]: EjesIdeWizard,
   [CENTROS_ANEP_JOB_ID]: CentrosAnepWizard,
+  [PLAN_FTTH_JOB_ID]: PlanFtthWizard,
 };
 
 const LAST = Number.MAX_SAFE_INTEGER;

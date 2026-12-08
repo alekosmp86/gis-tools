@@ -7,6 +7,7 @@ import type { EJES_SPLIT_POINTS_ROLES, EjesTableRole } from "../../jobs/ejes-cal
 import type { EjesMapItem, EjesResult, EjesSummary, EjesTableRef } from "../../jobs/ejes-calles/types";
 import type { CentrosTableRole } from "../../jobs/centros-anep/constants";
 import type { CentrosResult, CentrosTableRef } from "../../jobs/centros-anep/types";
+import type { PlanFtthResult } from "../../jobs/plan-ftth/types";
 
 export type JobOptions = LoadOptions;
 
@@ -219,3 +220,14 @@ export interface CentrosAnepStartRequest {
 }
 
 export type CentrosAnepJobStatusView = JobStatusBase<CentrosResult>;
+
+export interface PlanFtthStartRequest {
+  connection: ClientConnection;
+  kml: string;
+  year: string;
+  schema: string;
+  dryRun: boolean;
+  confirm: boolean;
+}
+
+export type PlanFtthJobStatusView = JobStatusBase<PlanFtthResult>;

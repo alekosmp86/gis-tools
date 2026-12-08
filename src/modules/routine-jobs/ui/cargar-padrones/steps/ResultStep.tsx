@@ -8,6 +8,7 @@ import { CargarPadronesReport } from "../CargarPadronesReport";
 import { RunStepChecklist } from "../../shared/steps/RunStepChecklist";
 import { RunProgressStatus, RunResultActions } from "../../shared/steps/RunResultParts";
 import styles from "../../shared/steps/WizardSteps.module.css";
+import { textOr } from "../../shared/reportFormat";
 
 const IDLE_HINT = "Todavía no hay una carga. Complete los pasos anteriores y pulse Analizar sin cargar o Cargar ahora.";
 const NO_REPORT_MESSAGE = "La carga terminó, pero el servidor no envió el informe.";
@@ -21,9 +22,6 @@ export interface ResultStepProps {
   onNewRun: () => void;
   onBackToReview: () => void;
 }
-
-const textOr = (value: string | undefined, fallback: string): string =>
-  value !== undefined && value.trim() !== "" ? value : fallback;
 
 function RunProgress({ snapshot, nowMs }: { snapshot: CargarPadronesRunSnapshot; nowMs: number }) {
   return (

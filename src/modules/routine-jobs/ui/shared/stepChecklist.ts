@@ -10,6 +10,8 @@ import { plannedEjesStepLabels } from "../../jobs/ejes-calles/domain/plannedStep
 import type { EjesRunPlan } from "./ejesCallesRunStore";
 import { plannedCentrosStepLabels } from "../../jobs/centros-anep/domain/plannedSteps";
 import type { CentrosAnepRunPlan } from "./centrosAnepRunStore";
+import { plannedPlanFtthStepLabels } from "../../jobs/plan-ftth/domain/plannedSteps";
+import type { PlanFtthRunPlan } from "./planFtthRunStore";
 import { RunPhase } from "./jobRunStore";
 
 const STEP_LABEL_VALUES: ReadonlySet<string> = new Set<string>(Object.values(STEP));
@@ -49,7 +51,14 @@ export interface StepChecklistInput {
   phase: RunPhase;
 }
 
-export type RunPlan = CargarPadronesRunPlan | ActualizarPadronRunPlan | CargarLocalidadesRunPlan | UnidadRunPlan | EjesRunPlan | CentrosAnepRunPlan;
+export type RunPlan =
+  | CargarPadronesRunPlan
+  | ActualizarPadronRunPlan
+  | CargarLocalidadesRunPlan
+  | UnidadRunPlan
+  | EjesRunPlan
+  | CentrosAnepRunPlan
+  | PlanFtthRunPlan;
 
 export interface PlannedLabelsSource {
   steps?: readonly string[];
@@ -61,6 +70,7 @@ const isStepLabel = (label: string): label is StepLabel => STEP_LABEL_VALUES.has
 const uiLabelOf = (label: string): string => (isStepLabel(label) ? STEP_UI_LABEL[label] : label);
 
 const labelsOfPlan = (plan: RunPlan): readonly string[] => {
+  if ("planFtthTable" in plan) return plannedPlanFtthStepLabels(plan);
   if ("ejesStaging" in plan) return plannedEjesStepLabels();
   if ("centrosStaging" in plan) return plannedCentrosStepLabels(plan);
   if ("destinationTable" in plan) return actualizarPlannedStepLabels(plan);

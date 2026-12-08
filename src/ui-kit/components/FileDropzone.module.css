@@ -65,3 +65,7 @@
   color: var(--text-muted, #94a3b8);
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
+
+.hiddenInput {
+  display: none;
+}

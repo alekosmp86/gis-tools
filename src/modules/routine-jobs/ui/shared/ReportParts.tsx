@@ -147,18 +147,22 @@ export function RowsTable<Row>({ columns, rows, rowKey, onShowOnMap }: RowsTable
   );
 }
 
-export function WarningsSection({ warnings }: { warnings: string[] }) {
-  if (warnings.length === 0) return null;
+export function ListSection({ title, items }: { title: string; items: string[] }) {
+  if (items.length === 0) return null;
   return (
     <section className={sharedStyles.section}>
-      <SectionTitle>Advertencias</SectionTitle>
+      <SectionTitle>{title}</SectionTitle>
       <ul className={sharedStyles.list}>
-        {warnings.map((warning, index) => (
-          <li key={`${index}-${warning}`}>{warning}</li>
+        {items.map((item, index) => (
+          <li key={`${index}-${item}`}>{item}</li>
         ))}
       </ul>
     </section>
   );
+}
+
+export function WarningsSection({ warnings }: { warnings: string[] }) {
+  return <ListSection title="Advertencias" items={warnings} />;
 }
 
 export function TimingsSection({ timings, totalSeconds }: { timings: TimingItemView[]; totalSeconds: number }) {

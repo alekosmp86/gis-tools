@@ -15,6 +15,7 @@ import { ActualizarPersistPanel, type ActualizarPersistState } from "./Actualiza
 import { RunProgressStatus, RunResultActions } from "../../shared/steps/RunResultParts";
 import { RunStepChecklist } from "../../shared/steps/RunStepChecklist";
 import styles from "../../shared/steps/WizardSteps.module.css";
+import { textOr } from "../../shared/reportFormat";
 
 const IDLE_HINT = "Todavía no hay una actualización. Complete los pasos anteriores y pulse Analizar.";
 const NO_REPORT_MESSAGE = "La actualización terminó, pero el servidor no envió el informe.";
@@ -53,9 +54,6 @@ function AutoAnalysisBody({ snapshot, nowMs }: { snapshot: ActualizarPadronRunSn
     </div>
   );
 }
-
-const textOr = (value: string | undefined, fallback: string): string =>
-  value !== undefined && value.trim() !== "" ? value : fallback;
 
 /** A refused persist (missing, expired or changed plan) is answered by a new analysis, not by a review of the same plan. */
 const backLabelOf = (snapshot: ActualizarPadronRunSnapshot): string | undefined =>

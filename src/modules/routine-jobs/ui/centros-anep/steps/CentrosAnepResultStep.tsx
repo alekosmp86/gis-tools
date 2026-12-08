@@ -9,6 +9,7 @@ import { RunPhase } from "../../shared/jobRunStore";
 import { RunProgressStatus, RunResultActions } from "../../shared/steps/RunResultParts";
 import { RunStepChecklist } from "../../shared/steps/RunStepChecklist";
 import styles from "../../shared/steps/WizardSteps.module.css";
+import { textOr } from "../../shared/reportFormat";
 
 const IDLE_HINT = "Todavía no hay una ejecución. Complete los pasos anteriores y pulse Analizar.";
 const NO_REPORT_MESSAGE = "La ejecución terminó, pero el servidor no envió el informe.";
@@ -22,9 +23,6 @@ export interface CentrosAnepResultStepProps {
   onNewRun: () => void;
   onBackToReview: () => void;
 }
-
-const textOr = (value: string | undefined, fallback: string): string =>
-  value !== undefined && value.trim() !== "" ? value : fallback;
 
 function Checklist({ snapshot }: { snapshot: CentrosAnepRunSnapshot }) {
   return (

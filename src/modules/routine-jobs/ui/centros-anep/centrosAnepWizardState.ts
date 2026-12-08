@@ -4,6 +4,7 @@ import type { CentrosAnepRunSnapshot } from "../shared/centrosAnepRunStore";
 import type { CentrosAnepStartRequest, ClientConnection } from "../shared/clientTypes";
 import { trimConnection } from "../shared/connectionProfiles";
 import { RunPhase } from "../shared/jobRunStore";
+import { landingStepOf, stepAfterOf, type WizardFlow } from "../shared/wizardFlow";
 
 export const CentrosAnepStep = {
   CONNECTION: "connection",
@@ -146,29 +147,16 @@ export function toCentrosAnepStartRequest(
 export const canLoadNow = (state: CentrosAnepWizardState): boolean =>
   runBlockedReason(state) === null && isPasswordTyped(state) && state.confirmation.acknowledged;
 
-const indexOfStep = (step: CentrosAnepStep): number => STEP_ORDER.indexOf(step);
-
-function landingStepOf(state: CentrosAnepWizardState, target: CentrosAnepStep): CentrosAnepStep {
-  const from = indexOfStep(state.step);
-  const to = indexOfStep(target);
-  if (to <= from) return target;
-  const limit = Math.min(to, indexOfStep(CentrosAnepStep.REVIEW));
-  for (let index = from; index < limit; index++) {
-    const step = STEP_ORDER[index];
-    if (!canContinue({ ...state, step })) return step;
-  }
-  return target;
-}
+const FLOW: WizardFlow<CentrosAnepStep> = { order: STEP_ORDER, review: CentrosAnepStep.REVIEW };
 
 /** The typed confirmation lives only while the review is on screen, so it never outlives that step. */
 function moveTo(state: CentrosAnepWizardState, step: CentrosAnepStep): CentrosAnepWizardState {
-  const landing = landingStepOf(state, step);
+  const landing = landingStepOf(FLOW, state, step, canContinue);
   const leavesReview = state.step === CentrosAnepStep.REVIEW && landing !== CentrosAnepStep.REVIEW;
   return { ...state, step: landing, confirmation: leavesReview ? emptyConfirmation() : state.confirmation };
 }
 
-const stepAfter = (step: CentrosAnepStep, delta: number): CentrosAnepStep =>
-  STEP_ORDER[indexOfStep(step) + delta] ?? step;
+const stepAfter = (step: CentrosAnepStep, delta: number): CentrosAnepStep => stepAfterOf(FLOW, step, delta);
 
 const withoutDependents = (state: CentrosAnepWizardState): CentrosAnepWizardState => ({
   ...state,

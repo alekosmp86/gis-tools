@@ -16,6 +16,7 @@ import { RunPhase } from "../../shared/jobRunStore";
 import { RunProgressStatus, RunResultActions } from "../../shared/steps/RunResultParts";
 import { RunStepChecklist } from "../../shared/steps/RunStepChecklist";
 import styles from "../../shared/steps/WizardSteps.module.css";
+import { textOr } from "../../shared/reportFormat";
 
 const ICON_SIZE = 15;
 const IDLE_HINT = "Todavía no hay un análisis. Complete los pasos anteriores y pulse Analizar.";
@@ -53,9 +54,6 @@ interface DoneBodyProps {
 interface LoadHintsProps {
   result: EjesResult | undefined;
 }
-
-const textOr = (value: string | undefined, fallback: string): string =>
-  value !== undefined && value.trim() !== "" ? value : fallback;
 
 const automaticRemovalsOf = (result: EjesResult | undefined): number =>
   result === undefined ? 0 : automaticPlainRemovalsOf(result.counts);

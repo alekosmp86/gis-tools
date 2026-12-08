@@ -14,6 +14,8 @@ import type {
   CentrosAnepStartRequest,
   ClientConnection,
   EjesJobStatusView,
+  PlanFtthJobStatusView,
+  PlanFtthStartRequest,
   EjesStartRequest,
   EjesGeometryMapRequest,
   EjesSplitPointsRequest,
@@ -41,6 +43,8 @@ const EJES_START_ROUTE = `${BASE_ROUTE}/ejes-calles/start`;
 const EJES_STATUS_ROUTE = `${BASE_ROUTE}/ejes-calles/status`;
 const CENTROS_ANEP_START_ROUTE = `${BASE_ROUTE}/centros-anep/start`;
 const CENTROS_ANEP_STATUS_ROUTE = `${BASE_ROUTE}/centros-anep/status`;
+const PLAN_FTTH_START_ROUTE = `${BASE_ROUTE}/plan-ftth/start`;
+const PLAN_FTTH_STATUS_ROUTE = `${BASE_ROUTE}/plan-ftth/status`;
 const ACTUALIZAR_BACKUP_ROUTE = `${BASE_ROUTE}/actualizar-padron/backup`;
 const ACTUALIZAR_PENDING_CSV_ROUTE = `${BASE_ROUTE}/actualizar-padron/pending-csv`;
 const ACTUALIZAR_GEOMETRIES_ROUTE = `${BASE_ROUTE}/actualizar-padron/geometries`;
@@ -84,6 +88,8 @@ export interface RoutineJobsClient {
   readEjesStatus(jobId: string): Promise<EjesJobStatusView>;
   startCentrosAnep(request: CentrosAnepStartRequest): Promise<StartResult>;
   readCentrosAnepStatus(jobId: string): Promise<CentrosAnepJobStatusView>;
+  startPlanFtth(request: PlanFtthStartRequest): Promise<StartResult>;
+  readPlanFtthStatus(jobId: string): Promise<PlanFtthJobStatusView>;
   fetchActualizarBackup(token: string): Promise<Blob>;
   fetchPendingGeometryCsv(planId: string): Promise<Blob>;
   fetchGeometryMap(request: GeometryMapRequest): Promise<GeometryMapFeature[]>;
@@ -246,6 +252,10 @@ export function createRoutineJobsClient(deps: RoutineJobsClientDeps = {}): Routi
 
     readCentrosAnepStatus: (jobId) =>
       readJobStatus<CentrosAnepJobStatusView>(fetchImpl, timers, CENTROS_ANEP_STATUS_ROUTE, jobId),
+
+    startPlanFtth: (request) => postStart(fetchImpl, PLAN_FTTH_START_ROUTE, request),
+
+    readPlanFtthStatus: (jobId) => readJobStatus<PlanFtthJobStatusView>(fetchImpl, timers, PLAN_FTTH_STATUS_ROUTE, jobId),
 
     async fetchActualizarBackup(token) {
       const url = `${ACTUALIZAR_BACKUP_ROUTE}?token=${encodeURIComponent(token)}`;

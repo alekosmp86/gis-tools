@@ -5,7 +5,7 @@ import type { CentrosBackup, CentrosComparisonRow, CentrosRepeatedRuee, CentrosR
 import { CollapsibleSection } from "../shared/CollapsibleSection";
 import { buildCentrosAnepReportView, signedDifferenceOf, subsistemaTextOf } from "./centrosAnepReportView";
 import { CENTROS_NEXT_STEP_TEXT, CENTROS_NEXT_STEP_TITLE } from "./centrosAnepTexts";
-import { KpiCards, OutcomeBanners, RowsTable, SectionTitle, TimingsSection, WarningsSection, type TableColumn } from "../shared/ReportParts";
+import { KpiCards, OutcomeBanners, RowsTable, ListSection, SectionTitle, TimingsSection, WarningsSection, type TableColumn } from "../shared/ReportParts";
 import { RevertBackupSection } from "../shared/RevertBackupSection";
 import sharedStyles from "../shared/ReportShared.module.css";
 
@@ -26,20 +26,6 @@ const BACKUP_INSTRUCTIONS = [
   "El servidor guarda una copia temporal durante 7 días.",
   "Si el servidor se reinicia, los enlaces de descarga dejan de funcionar: descargue el respaldo antes.",
 ];
-
-function TextList({ title, items }: { title: string; items: string[] }) {
-  if (items.length === 0) return null;
-  return (
-    <section className={sharedStyles.section}>
-      <SectionTitle>{title}</SectionTitle>
-      <ul className={sharedStyles.list}>
-        {items.map((item) => (
-          <li key={item}>{item}</li>
-        ))}
-      </ul>
-    </section>
-  );
-}
 
 function BackupBlock({ backup }: { backup: CentrosBackup }) {
   return (
@@ -65,9 +51,9 @@ export const CentrosAnepReport: React.FC<CentrosAnepReportProps> = ({ result }) 
         <SectionTitle>Filas por subsistema</SectionTitle>
         <RowsTable columns={COMPARISON_COLUMNS} rows={view.comparisonRows} rowKey={(row) => row.value ?? ""} />
       </section>
-      <TextList title="Bloqueos para la carga" items={view.blockers} />
-      <TextList title="Privilegios de escritura (información del análisis)" items={view.privilegeInfo} />
-      <TextList title="Columnas de la tabla final que no vienen de staging" items={view.columnInfo} />
+      <ListSection title="Bloqueos para la carga" items={view.blockers} />
+      <ListSection title="Privilegios de escritura (información del análisis)" items={view.privilegeInfo} />
+      <ListSection title="Columnas de la tabla final que no vienen de staging" items={view.columnInfo} />
       <WarningsSection warnings={view.warnings} />
       {view.repeatedRows.length > 0 && (
         <CollapsibleSection summary={view.repeatedSummary}>

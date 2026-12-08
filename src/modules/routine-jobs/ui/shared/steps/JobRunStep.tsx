@@ -8,6 +8,7 @@ import { AlertType } from "@/ui-kit/types/ui";
 import { RunPhase } from "../jobRunStore";
 import type { RunPlan } from "../stepChecklist";
 import { RunProgressStatus, RunResultActions } from "./RunResultParts";
+import { textOr } from "../reportFormat";
 import { RunStepChecklist } from "./RunStepChecklist";
 import styles from "./WizardSteps.module.css";
 
@@ -39,9 +40,6 @@ export interface JobRunStepProps {
 }
 
 const SEE_REPORT_LABEL = "Ver informe";
-
-const textOr = (value: string | undefined, fallback: string): string =>
-  value !== undefined && value.trim() !== "" ? value : fallback;
 
 function OutcomeChecklist({ snapshot }: { snapshot: JobRunSnapshotShape }) {
   return (
