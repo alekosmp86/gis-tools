@@ -5,8 +5,6 @@ export interface RoutineJob {
 }
 
 export const MONTHLY_CARTO_JOB_ID = "actualizacion-mensual-carto";
-/** @deprecated Replaced by ejes-ide. Not listed any more; remove it with the old job. */
-export const EJES_CALLES_JOB_ID = "ejes-calles";
 export const EJES_IDE_JOB_ID = "ejes-ide";
 export const CENTROS_ANEP_JOB_ID = "centros-anep";
 export const PLAN_FTTH_JOB_ID = "plan-ftth";

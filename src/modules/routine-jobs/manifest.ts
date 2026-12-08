@@ -8,11 +8,8 @@ import { createActualizarPadronHandlers } from "./api/actualizarPadronHandlers";
 import { readActualizarGeometryMap } from "./api/actualizarGeometryMap";
 import { createCargarLocalidadesHandlers } from "./api/cargarLocalidadesHandlers";
 import { createUnidadTerritorialHandlers } from "./api/unidadTerritorialHandlers";
-import { createEjesCallesHandlers } from "./api/ejesCallesHandlers";
 import { createEjesIdeHandlers } from "./api/ejes-ide/ejesIdeHandlers";
-import { readEjesCallesGeometryMap } from "./api/ejesGeometryMap";
 import { readEjesIdeGeometryMap } from "./api/ejes-ide/ejesGeometryMap";
-import { readEjesCallesSplitPoints } from "./api/ejesSplitPoints";
 import { readEjesIdeSplitPoints } from "./api/ejes-ide/ejesSplitPoints";
 import { createCentrosAnepHandlers } from "./api/centrosAnepHandlers";
 import { createPlanFtthHandlers } from "./api/planFtthHandlers";
@@ -29,7 +26,6 @@ const handlers = createRoutineJobsHandlers();
 const actualizarHandlers = createActualizarPadronHandlers();
 const localidadesHandlers = createCargarLocalidadesHandlers();
 const unidadHandlers = createUnidadTerritorialHandlers();
-const ejesHandlers = createEjesCallesHandlers();
 const ejesIdeHandlers = createEjesIdeHandlers();
 const centrosHandlers = createCentrosAnepHandlers();
 const planFtthHandlers = createPlanFtthHandlers();
@@ -54,14 +50,10 @@ export const routineJobsModule: AppModuleManifest = {
     "GET cargar-localidades/status": localidadesHandlers.readCargarLocalidadesStatus,
     "POST unidad-territorial/start": unidadHandlers.startUnidadTerritorial,
     "GET unidad-territorial/status": unidadHandlers.readUnidadTerritorialStatus,
-    "POST ejes-calles/start": ejesHandlers.startEjesCalles,
-    "GET ejes-calles/status": ejesHandlers.readEjesCallesStatus,
     "POST ejes-ide/start": ejesIdeHandlers.startEjesIde,
     "GET ejes-ide/status": ejesIdeHandlers.readEjesIdeStatus,
     "POST ejes-ide/geometry-map": readEjesIdeGeometryMap,
     "POST ejes-ide/split-points": readEjesIdeSplitPoints,
-    "POST ejes-calles/geometry-map": readEjesCallesGeometryMap,
-    "POST ejes-calles/split-points": readEjesCallesSplitPoints,
     "POST centros-anep/start": centrosHandlers.startCentrosAnep,
     "GET centros-anep/status": centrosHandlers.readCentrosAnepStatus,
     "POST plan-ftth/start": planFtthHandlers.startPlanFtth,

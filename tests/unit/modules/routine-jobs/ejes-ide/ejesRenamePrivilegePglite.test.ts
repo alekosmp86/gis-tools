@@ -2,7 +2,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { assertEjesLoadReady } from "@/modules/routine-jobs/jobs/ejes-ide/services/preflight";
 import type { EjesLoadContext } from "@/modules/routine-jobs/jobs/ejes-ide/types";
-import { createEjesDatabase, loadContextOn, sessionOn } from "../ejes-calles/ejesLoadHarness";
+import { createEjesDatabase, loadContextOn, sessionOn } from "./ejesLoadHarness";
 
 const HOOK_TIMEOUT_MS = 60_000;
 

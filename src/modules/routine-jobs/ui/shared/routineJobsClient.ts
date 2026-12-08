@@ -2,10 +2,9 @@ import type { ResolvedColumn, TableListing } from "@/core/types/tableCatalog";
 import type { TableRole } from "../../jobs/cargar-padrones/constants";
 import type { ActualizarTableRole } from "../../jobs/actualizar-padron/constants";
 import type { GeometryMapFeature } from "../../jobs/actualizar-padron/types";
-import type { EjesGeometryMapResult, EjesSplitPointsPage } from "../../jobs/ejes-calles/types";
 import type { LocalidadesTableRole } from "../../jobs/cargar-localidades/constants";
 import type { UnitTableRole } from "../../jobs/unidad-territorial/constants";
-import type { EjesTableRole } from "../../jobs/ejes-calles/constants";
+import type { EjesTableRole } from "../../jobs/ejes-ide/constants";
 import type { CentrosTableRole } from "../../jobs/centros-anep/constants";
 import type {
   ActualizarJobStatusView,
@@ -13,12 +12,8 @@ import type {
   CentrosAnepJobStatusView,
   CentrosAnepStartRequest,
   ClientConnection,
-  EjesJobStatusView,
   PlanFtthJobStatusView,
   PlanFtthStartRequest,
-  EjesStartRequest,
-  EjesGeometryMapRequest,
-  EjesSplitPointsRequest,
   GeometryMapRequest,
   JobStatusView,
   LocalidadesJobStatusView,
@@ -39,8 +34,6 @@ const LOCALIDADES_START_ROUTE = `${BASE_ROUTE}/cargar-localidades/start`;
 const LOCALIDADES_STATUS_ROUTE = `${BASE_ROUTE}/cargar-localidades/status`;
 const UNIDAD_START_ROUTE = `${BASE_ROUTE}/unidad-territorial/start`;
 const UNIDAD_STATUS_ROUTE = `${BASE_ROUTE}/unidad-territorial/status`;
-const EJES_START_ROUTE = `${BASE_ROUTE}/ejes-calles/start`;
-const EJES_STATUS_ROUTE = `${BASE_ROUTE}/ejes-calles/status`;
 const CENTROS_ANEP_START_ROUTE = `${BASE_ROUTE}/centros-anep/start`;
 const CENTROS_ANEP_STATUS_ROUTE = `${BASE_ROUTE}/centros-anep/status`;
 const PLAN_FTTH_START_ROUTE = `${BASE_ROUTE}/plan-ftth/start`;
@@ -48,8 +41,6 @@ const PLAN_FTTH_STATUS_ROUTE = `${BASE_ROUTE}/plan-ftth/status`;
 const ACTUALIZAR_BACKUP_ROUTE = `${BASE_ROUTE}/actualizar-padron/backup`;
 const ACTUALIZAR_PENDING_CSV_ROUTE = `${BASE_ROUTE}/actualizar-padron/pending-csv`;
 const ACTUALIZAR_GEOMETRIES_ROUTE = `${BASE_ROUTE}/actualizar-padron/geometries`;
-const EJES_GEOMETRY_MAP_ROUTE = `${BASE_ROUTE}/ejes-calles/geometry-map`;
-const EJES_SPLIT_POINTS_ROUTE = `${BASE_ROUTE}/ejes-calles/split-points`;
 const JSON_HEADERS = { "Content-Type": "application/json" };
 const NETWORK_MESSAGE = "No se pudo conectar con el servidor.";
 const INVALID_RESPONSE_MESSAGE = "El servidor devolvió una respuesta no válida.";
@@ -84,8 +75,6 @@ export interface RoutineJobsClient {
   readLocalidadesStatus(jobId: string): Promise<LocalidadesJobStatusView>;
   startUnidad(request: UnidadStartRequest): Promise<StartResult>;
   readUnidadStatus(jobId: string): Promise<UnidadJobStatusView>;
-  startEjes(request: EjesStartRequest): Promise<StartResult>;
-  readEjesStatus(jobId: string): Promise<EjesJobStatusView>;
   startCentrosAnep(request: CentrosAnepStartRequest): Promise<StartResult>;
   readCentrosAnepStatus(jobId: string): Promise<CentrosAnepJobStatusView>;
   startPlanFtth(request: PlanFtthStartRequest): Promise<StartResult>;
@@ -93,8 +82,6 @@ export interface RoutineJobsClient {
   fetchActualizarBackup(token: string): Promise<Blob>;
   fetchPendingGeometryCsv(planId: string): Promise<Blob>;
   fetchGeometryMap(request: GeometryMapRequest): Promise<GeometryMapFeature[]>;
-  fetchEjesGeometryMap(request: EjesGeometryMapRequest): Promise<EjesGeometryMapResult>;
-  fetchEjesSplitPoints(request: EjesSplitPointsRequest): Promise<EjesSplitPointsPage>;
 }
 
 export class RoutineJobsApiError extends Error {
@@ -244,10 +231,6 @@ export function createRoutineJobsClient(deps: RoutineJobsClientDeps = {}): Routi
 
     readUnidadStatus: (jobId) => readJobStatus<UnidadJobStatusView>(fetchImpl, timers, UNIDAD_STATUS_ROUTE, jobId),
 
-    startEjes: (request) => postStart(fetchImpl, EJES_START_ROUTE, request),
-
-    readEjesStatus: (jobId) => readJobStatus<EjesJobStatusView>(fetchImpl, timers, EJES_STATUS_ROUTE, jobId),
-
     startCentrosAnep: (request) => postStart(fetchImpl, CENTROS_ANEP_START_ROUTE, request),
 
     readCentrosAnepStatus: (jobId) =>
@@ -271,18 +254,6 @@ export function createRoutineJobsClient(deps: RoutineJobsClientDeps = {}): Routi
       const payload = await postJson(fetchImpl, ACTUALIZAR_GEOMETRIES_ROUTE, request);
       if (!Array.isArray(payload.features)) throw invalidResponse();
       return payload.features as GeometryMapFeature[];
-    },
-
-    async fetchEjesGeometryMap(request) {
-      const payload = await postJson(fetchImpl, EJES_GEOMETRY_MAP_ROUTE, request);
-      if (!Array.isArray(payload.features) || !Array.isArray(payload.candidates) || !Array.isArray(payload.neighbours)) throw invalidResponse();
-      return payload as unknown as EjesGeometryMapResult;
-    },
-
-    async fetchEjesSplitPoints(request) {
-      const payload = await postJson(fetchImpl, EJES_SPLIT_POINTS_ROUTE, request);
-      if (!Array.isArray(payload.points) || !Array.isArray(payload.pieces)) throw invalidResponse();
-      return payload as unknown as EjesSplitPointsPage;
     },
   };
 }

@@ -1,9 +1,9 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { EjesGeometryMapBase } from "@/modules/routine-jobs/ui/shared/clientTypes";
-import { EjesMapView } from "@/modules/routine-jobs/ui/ejes-calles/EjesMapView";
-import { subjectOfSplit, subjectOfTwin } from "@/modules/routine-jobs/ui/ejes-calles/ejesMapSubject";
+import type { EjesGeometryMapBase } from "@/modules/routine-jobs/ui/ejes-ide/shared/ejesIdeClientTypes";
+import { EjesMapView } from "@/modules/routine-jobs/ui/ejes-ide/EjesMapView";
+import { subjectOfSplit } from "@/modules/routine-jobs/ui/ejes-ide/ejesMapSubject";
 import { OUTLINE_LABEL_PROPERTY } from "@/modules/routine-jobs/ui/shared/map/outlineMapCollection";
 import { OutlineMapView } from "@/modules/routine-jobs/ui/shared/map/OutlineMapView";
 import type { OutlineFeature } from "@/modules/routine-jobs/ui/shared/map/outlineTypes";
@@ -18,7 +18,7 @@ vi.mock("next/dynamic", () => ({
   },
 }));
 
-vi.mock("@/modules/routine-jobs/ui/ejes-calles/useEjesMapFeatures", () => ({
+vi.mock("@/modules/routine-jobs/ui/ejes-ide/useEjesMapFeatures", () => ({
   useEjesMapFeatures: () => shown.map,
 }));
 
@@ -37,13 +37,7 @@ const NOOP = (): void => undefined;
 
 const BASE: EjesGeometryMapBase = {
   connection: { host: "h", port: "5432", db_name: "d", user: "u", password: "p" },
-  tables: {
-    "ejes-origen": { schema: "a", table: "b" },
-    "ejes-tramos": { schema: "a", table: "c" },
-    "ejes-padrones": { schema: "a", table: "d" },
-    "ejes-localidades": { schema: "a", table: "l" },
-    "ejes-departamentos": { schema: "a", table: "dp" },
-  },
+  tables: {} as EjesGeometryMapBase["tables"],
 };
 
 const lastProps = (): Record<string, unknown> => shown.props[shown.props.length - 1];
@@ -103,32 +97,12 @@ describe("EjesMapView showLabels (ET-17)", () => {
     shown.props.length = 0;
   });
 
-  const renderSubject = (subject: ReturnType<typeof subjectOfTwin>): void => {
+  const renderSubject = (subject: ReturnType<typeof subjectOfSplit>): void => {
     shown.map = readyMap(subject.outlines.length);
     renderToStaticMarkup(
       React.createElement(EjesMapView, { subject, base: BASE, selectedOutlineIndex: null, onSelectOutline: NOOP })
     );
   };
-
-  it("should draw no permanent label on a twin row, where identical copies would pile their labels", () => {
-    renderSubject(
-      subjectOfTwin({
-        ref: "1",
-        idcalle: "2",
-        department: "FLORES",
-        localities: ["A", "B"],
-        class: "NEITHER",
-        length: 10,
-        urbanLength: 0,
-        ruralLength: 0,
-        dropLocalities: [],
-        insideLocalities: [],
-      })
-    );
-
-    expect(lastProps().labelProperty).toBeUndefined();
-    expect(lastProps().codedLabels).toBe(false);
-  });
 
   it("should keep the permanent labels on a split", () => {
     renderSubject(
