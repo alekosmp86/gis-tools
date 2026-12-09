@@ -39,10 +39,26 @@ Los edificios que empiezan con **RGN** se cargan con el prefijo **RNG**, y el no
 | **Ejecución** | Progreso de los pasos. |
 | **Informe** | Tabla, si se creó, filas antes, filas insertadas, placemarks, avisos y bloqueos. |
 
+### Conexión
+
+![Paso Conexión con el esquema](images/12-plan-ftth-conexion.png)
+
+### Archivo
+
+![Paso Archivo con el año y la tabla de destino](images/13-plan-ftth-archivo.png)
+
+### Revisar
+
+![Paso Revisar con la confirmación marcada](images/14-plan-ftth-revisar.png)
+
 ## Analizar sin cargar y carga real
 
 - **Analizar sin cargar** valida el KML, crea la tabla si falta y cuenta las filas, y después deshace todo. No deja cambios.
 - **Cargar ahora** pide escribir de nuevo la contraseña y marcar la confirmación. La carga real **vacía la tabla del año** y la vuelve a llenar con los placemarks del KML, en una sola transacción. Antes de escribir genera un respaldo para revertir.
+
+![Informe de un análisis sin cargar](images/15-plan-ftth-informe-analisis.png)
+
+![Informe de una carga real, con el respaldo para revertir](images/16-plan-ftth-informe-carga.png)
 
 Conviene hacer siempre el análisis antes de la carga real. Si el informe trae bloqueos, la carga real se detiene antes de escribir.
 
