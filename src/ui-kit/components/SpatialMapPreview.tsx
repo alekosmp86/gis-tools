@@ -37,6 +37,8 @@ export interface SpatialMapPreviewProps {
   showPopups?: boolean;
   /** Feature property drawn as a permanent label on each feature. */
   labelProperty?: string;
+  /** Set false to draw no label on the map; `labelProperty` still names the legend entries (with `legendFromLabels`). */
+  showLabels?: boolean;
   /** Name each legend entry by the label of its first feature (with `labelProperty`) instead of by its type. */
   legendFromLabels?: boolean;
   /** Offset labels by their `_labelSlot` property and outline each in its feature colour; the selected feature keeps its colour. */
@@ -63,6 +65,7 @@ export const SpatialMapPreview: React.FC<SpatialMapPreviewProps> = ({
   neverCapViewportRender = false,
   showPopups = true,
   labelProperty,
+  showLabels = true,
   legendFromLabels = false,
   clearOnBackgroundClick = false,
   codedLabels = false,
@@ -83,8 +86,15 @@ export const SpatialMapPreview: React.FC<SpatialMapPreviewProps> = ({
 
   const maxRenderFeatures = neverCapViewportRender ? null : MAX_VIEWPORT_RENDER_FEATURES;
   const interaction = useMemo<MapInteractionOptions>(
-    () => ({ showPopups, labelProperty, codedLabels, clearOnBackgroundClick, fitOnce, fitKey }),
-    [showPopups, labelProperty, codedLabels, clearOnBackgroundClick, fitOnce, fitKey]
+    () => ({
+      showPopups,
+      labelProperty: showLabels ? labelProperty : undefined,
+      codedLabels: showLabels && codedLabels,
+      clearOnBackgroundClick,
+      fitOnce,
+      fitKey,
+    }),
+    [showPopups, showLabels, labelProperty, codedLabels, clearOnBackgroundClick, fitOnce, fitKey]
   );
 
   const { renderedCount, isChunking, renderError, handleFitBounds } = useLeafletMap(

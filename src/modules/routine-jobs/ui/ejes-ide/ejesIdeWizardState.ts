@@ -292,9 +292,10 @@ export const pointChoicesOfState = (state: EjesWizardState, snapshot: EjesRunSna
     : [];
   if (result === undefined || result.splits.length >= DETAIL_LIST_LIMIT) return choices;
   const rows = new Map(result.splits.map((split) => [split.oldRef, split]));
+  const offered = new Map(result.splits.map((split) => [split.oldRef, new Set([...split.newRefs, ...(split.existingRefs ?? [])])]));
   return choices.filter((choice) => {
     const row = rows.get(choice.oldRef);
-    return row !== undefined && row.heldReason === null && row.reviewPoints > 0 && row.newRefs.includes(choice.newRef);
+    return row !== undefined && row.heldReason === null && row.reviewPoints > 0 && offered.get(choice.oldRef)?.has(choice.newRef) === true;
   });
 };
 

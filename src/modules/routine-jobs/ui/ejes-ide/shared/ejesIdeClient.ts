@@ -161,7 +161,7 @@ export function createEjesIdeClient(deps: EjesIdeClientDeps = {}): EjesIdeClient
 
     async fetchEjesSplitPoints(request) {
       const payload = await postJson(fetchImpl, EJES_IDE_SPLIT_POINTS_ROUTE, request);
-      if (!Array.isArray(payload.points) || !Array.isArray(payload.pieces)) throw invalidResponse();
+      if (!Array.isArray(payload.points) || !Array.isArray(payload.pieces) || !Array.isArray(payload.existingSections)) throw invalidResponse();
       return payload as unknown as EjesSplitPointsPage;
     },
   };

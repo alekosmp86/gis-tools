@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getRevertBackup } from "@/modules/routine-jobs/jobs/actualizar-padron/services/revertBackupStore";
 import { createStepTimer } from "@/modules/routine-jobs/jobs/cargar-padrones/services/runSteps";
 import { EJES_SKIP_KIND, EJES_SKIP_REASON } from "@/modules/routine-jobs/jobs/ejes-ide/constants";
+import { summaryOf } from "@/modules/routine-jobs/jobs/ejes-ide/domain/loadMapping";
 import { runEjesPersistTransaction, type EjesPersistOutcome } from "@/modules/routine-jobs/jobs/ejes-ide/services/writeEjesSteps";
 import type { EjesAccepted } from "@/modules/routine-jobs/jobs/ejes-ide/types";
 import { DETAIL_LIST_LIMIT } from "@/modules/routine-jobs/jobs/shared/limits";
@@ -801,6 +802,61 @@ describe("ejes accepted removals, merges and held groups on PGlite (EJS-4, EJS-9
       expect(await sectionsByRef(6002)).toHaveLength(1);
       expect(await pointsOn("6002")).toBe(1);
       expect(outcome.load.counts).toMatchObject({ merged: 1, renumbered: 1 });
+    });
+  });
+
+  describe("review point moved to an existing section that stays (EJS-6)", () => {
+    it("should move a review point chosen as an existing section to its reftramo and that section's street, leaving the access point count unchanged", async () => {
+      await insertWay(database, 5, "CALLE CINCO");
+      await insertSection(database, { ref: 6001, calle: 5, geom: "0:100", distance: "100.00" });
+      await insertSection(database, { ref: 6005, calle: 5, geom: "125:150", distance: "25.00" });
+      const [top] = await insertPoints(database, "6001", 1, 99);
+      const [low, end] = await insertPoints(database, "6001", 2, 99);
+      await insertAddress(database, top, "10:10");
+      await insertAddress(database, low, "90:90");
+      await insertAddress(database, end, "100:100");
+      await insertStaging(database, [
+        { ref: "6002", calle: "5", nombre: "CALLE CINCO", geom: "0:25" },
+        { ref: "6003", calle: "5", nombre: "CALLE CINCO", geom: "25:50" },
+        { ref: "6005", calle: "5", nombre: "CALLE CINCO", geom: "125:150" },
+      ]);
+      const accessPointsBefore = await rowsOf(database, "SELECT count(*)::int AS n FROM carto.access_point");
+      const manualSplits = [{ oldRef: "6001", newRefs: ["6002", "6003"] }];
+      const summary = summaryOf(await readAnalysis(sessionOn(database), ejesLayouts(), [], manualSplits));
+      const context = await loadContextOn(database);
+
+      const outcome = await runEjesPersistTransaction(
+        sessionOn(database),
+        {
+          ...paramsWith(summary),
+          accepted: {
+            splits: [
+              {
+                oldRef: "6001",
+                choices: [
+                  { pointId: String(low), newRef: "6005" },
+                  { pointId: String(end), newRef: "6003" },
+                ],
+              },
+            ],
+            plainRemovals: [],
+            merges: [],
+            twinRemovals: [],
+            twinPicks: [],
+            manualSplits,
+            autoPlainRemovals: false,
+          },
+        },
+        context,
+        timer()
+      );
+
+      expect(await rowsOf(database, `SELECT id_road_section, id_circulation_way FROM carto.access_point WHERE id = ${low}`)).toEqual([
+        { id_road_section: "6005", id_circulation_way: 5 },
+      ]);
+      expect(await rowsOf(database, "SELECT count(*)::int AS n FROM carto.access_point")).toEqual(accessPointsBefore);
+      expect(await sectionsByRef(6005)).toHaveLength(1);
+      expect(outcome.load.counts).toMatchObject({ splitsApplied: 1, pointsMoved: 3 });
     });
   });
 });

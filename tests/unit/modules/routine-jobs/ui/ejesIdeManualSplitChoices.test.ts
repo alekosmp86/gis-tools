@@ -121,6 +121,18 @@ describe("pointChoicesOfState", () => {
     expect(kept).toEqual([]);
   });
 
+  it("should keep a point choice to an existing section of the split and drop one offered by neither list", () => {
+    const EXISTING_CHOICE = { ...VALID_CHOICE, newRef: "1050099" };
+    const STRANGER_CHOICE = { ...VALID_CHOICE, newRef: "9999999" };
+
+    const kept = pointChoicesOfState(
+      stateWithChoices([EXISTING_CHOICE, STRANGER_CHOICE]),
+      snapshotWith([splitRow({ existingRefs: ["1050099"] })])
+    );
+
+    expect(kept).toEqual([EXISTING_CHOICE]);
+  });
+
   it("should keep every point choice when the split list is at its limit", () => {
     const fullList = Array.from({ length: DETAIL_LIST_LIMIT }, (_, index) => splitRow({ oldRef: `o${index}`, reviewPoints: 0 }));
 

@@ -5,7 +5,7 @@ import { EJES_STEP } from "../domain/plannedSteps";
 import { buildCreateRenumberTableSql, LOAD_TEMP, tmp } from "../domain/loadSelectionSql";
 import { buildCreateMergeTableSql, buildCreatePlainTableSql, buildCreateSplitTableSql } from "../domain/removalSql";
 import { buildCreateDroppedTableSql, buildCreateHeldTableSql } from "../domain/renumberSql";
-import { buildCreateSplitPointTableSql } from "../domain/splitPointSql";
+import { buildCreateSplitCandTableSql, buildCreateSplitPointTableSql } from "../domain/splitPointSql";
 import { buildCreateGeoTwinTableSql } from "../domain/geoTwinSql";
 import { toEjesAnalysis, toEjesStagingReport } from "../domain/reportMapping";
 import { buildStagingChecksSql } from "../domain/stagingSql";
@@ -24,6 +24,7 @@ const LOAD_SINK_TABLE_SQL: readonly string[] = [
   buildCreatePlainTableSql(LOAD_TEMP.PLAIN),
   buildCreateSplitTableSql(LOAD_TEMP.SPLIT),
   buildCreateSplitPointTableSql(LOAD_TEMP.SPLIT_PTS),
+  buildCreateSplitCandTableSql(LOAD_TEMP.SPLIT_CAND),
   buildCreateGeoTwinTableSql(LOAD_TEMP.GEO_TWIN),
 ];
 
@@ -61,6 +62,7 @@ export async function readAnalysisForLoad(
     plain: tmp(LOAD_TEMP.PLAIN),
     split: tmp(LOAD_TEMP.SPLIT),
     splitPoints: tmp(LOAD_TEMP.SPLIT_PTS),
+    splitCandidates: tmp(LOAD_TEMP.SPLIT_CAND),
     geoTwins: tmp(LOAD_TEMP.GEO_TWIN),
   };
   await session.query(buildAnalysisWorkMemSql());

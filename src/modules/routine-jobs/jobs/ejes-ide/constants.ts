@@ -297,6 +297,10 @@ export const MANUAL_CANDIDATE_MAX_RADIUS_M = 100;
 export const MANUAL_CANDIDATES_LIMIT = 250;
 /** The review points one dry run keeps for the review screen; a split whose points would pass this is not stored and is flagged incomplete. */
 export const REVIEW_POINTS_STORE_LIMIT = 20000;
+export const REVIEW_EXISTING_SECTION_MAX_DISTANCE_M = 40;
+export const REVIEW_EXISTING_CANDIDATES_PER_POINT = 3;
+export const EJES_CANDIDATE_KIND = { PIECE: "piece", EXISTING: "existing" } as const;
+export type EjesCandidateKind = (typeof EJES_CANDIDATE_KIND)[keyof typeof EJES_CANDIDATE_KIND];
 /** The tables the review points read by primary key or small lookups: the access points, their addresses, the old sections, the new pieces and the circulation ways (street names). */
 export const EJES_SPLIT_POINTS_ROLES = [
   EJES_TABLE_ROLE.STAGING,

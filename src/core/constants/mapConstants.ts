@@ -75,6 +75,7 @@ export const MAP_SECTION_TYPE = {
   MANUAL_CHOSEN: "TRAMO_ELEGIDO",
   MANUAL_NEIGHBOUR: "TRAMO_VIEJO_VECINO",
   MANUAL_NEIGHBOUR_CHOSEN: "TRAMO_VIEJO_A_UNIR",
+  EXISTING: "TRAMO_EXISTENTE",
 } as const;
 
 /** Outline types drawn as the underlay of a comparison: thicker, so the outline over them stays visible. */
@@ -121,6 +122,7 @@ export const MAP_TYPE_LINE_STYLE: Record<string, MapTypeLineStyle | undefined> =
   [MAP_SECTION_TYPE.MANUAL_CHOSEN]: { weight: 6 },
   [MAP_SECTION_TYPE.MANUAL_NEIGHBOUR]: { weight: 3, dashArray: "6, 4" },
   [MAP_SECTION_TYPE.MANUAL_NEIGHBOUR_CHOSEN]: { weight: 6, dashArray: "10, 4" },
+  [MAP_SECTION_TYPE.EXISTING]: { weight: 3, dashArray: "6, 4" },
   ...Object.fromEntries(MAP_MANUAL_PIECE_TYPES.map((type) => [type, { weight: 6 }])),
 };
 
@@ -152,6 +154,7 @@ const DISCREPANCY_COLORS: Record<string, string> = {
   [MAP_SECTION_TYPE.MANUAL_CHOSEN]: "#22c55e",
   [MAP_SECTION_TYPE.MANUAL_NEIGHBOUR]: "#f59e0b",
   [MAP_SECTION_TYPE.MANUAL_NEIGHBOUR_CHOSEN]: "#ef4444",
+  [MAP_SECTION_TYPE.EXISTING]: "#0ea5e9",
   ...recordOf(MAP_MANUAL_PIECE_TYPES, (index) => MANUAL_PIECE_COLORS[index]),
   ...recordOf(MAP_MANUAL_POINT_TYPES, (index) => MANUAL_PIECE_COLORS[index]),
   [MAP_MANUAL_POINT_REVIEW_TYPE]: "#facc15",
@@ -190,6 +193,7 @@ const DISCREPANCY_LABELS: Record<string, string> = {
   [MAP_SECTION_TYPE.MANUAL_CHOSEN]: "Tramo elegido",
   [MAP_SECTION_TYPE.MANUAL_NEIGHBOUR]: "Tramo viejo vecino",
   [MAP_SECTION_TYPE.MANUAL_NEIGHBOUR_CHOSEN]: "Tramo viejo a unir",
+  [MAP_SECTION_TYPE.EXISTING]: "Tramo existente",
   ...recordOf(MAP_MANUAL_PIECE_TYPES, (index) => `Tramo elegido ${index + 1}`),
   ...recordOf(MAP_MANUAL_POINT_TYPES, (index) => `Puntos que irían al tramo ${index + 1}`),
   [MAP_MANUAL_POINT_REVIEW_TYPE]: "Puntos a revisar",

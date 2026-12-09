@@ -45,7 +45,7 @@ export const EjesSplitCandidateGroup: React.FC<EjesSplitCandidateGroupProps> = (
       <div role="radiogroup" aria-label={EJES_SPLIT_REVIEW_TEXT.CHOICE_GROUP_LABEL} className={styles.candidates}>
         {candidates.map((candidate, index) => (
           <EjesSplitCandidateRow
-            key={candidate.newRef}
+            key={`${candidate.kind}-${candidate.newRef}`}
             candidate={candidate}
             chosen={chosenRef === candidate.newRef}
             tabStop={index === tabStopIndex}

@@ -7,6 +7,7 @@ import { runTransaction, withRunSession } from "../../shared/transaction";
 import { buildQualifiedTableLabel } from "@/core/services/sqlStatements";
 import {
   ADDRESS_COLUMN,
+  EJES_CANDIDATE_KIND,
   EJES_REQUIRED_COLUMNS_BY_ROLE,
   EJES_STAGING_COLUMN,
   EJES_TABLE_ROLE,
@@ -81,18 +82,29 @@ interface RawDetail {
   geometry: Geometry | null;
 }
 
-async function readPieces(session: RunSession, staging: ResolvedTable, newRefs: readonly string[]): Promise<EjesSplitPiece[]> {
-  const sql = newSectionOutlineSql(staging.layout);
-  const pieces: EjesSplitPiece[] = [];
-  for (const newRef of newRefs) {
-    // One pg client: the piece outlines are read in turn.
+/** The outline of each ref, read in turn; a ref without geometry is left out. `paramOf` gives the key the SQL takes. */
+async function readOutlines(
+  session: RunSession,
+  sql: string,
+  refs: readonly string[],
+  paramOf: (ref: string) => string | number
+): Promise<EjesSplitPiece[]> {
+  const outlines: EjesSplitPiece[] = [];
+  for (const newRef of refs) {
+    // One pg client: the outlines are read in turn.
     // react-doctor-disable-next-line react-doctor/async-await-in-loop
-    const result = await session.query(sql, [newRef]);
+    const result = await session.query(sql, [paramOf(newRef)]);
     const geometry = (result.rows[0]?.geojson as Geometry | null | undefined) ?? null;
-    if (geometry !== null) pieces.push({ newRef, geometry });
+    if (geometry !== null) outlines.push({ newRef, geometry });
   }
-  return pieces;
+  return outlines;
 }
+
+const readPieces = (session: RunSession, staging: ResolvedTable, newRefs: readonly string[]): Promise<EjesSplitPiece[]> =>
+  readOutlines(session, newSectionOutlineSql(staging.layout), newRefs, (ref) => ref);
+
+const readExistingSections = (session: RunSession, roadSection: ResolvedTable, refs: readonly string[]): Promise<EjesSplitPiece[]> =>
+  readOutlines(session, oldSectionOutlineSql(roadSection.layout), refs, Number);
 
 async function readOldGeometry(session: RunSession, roadSection: ResolvedTable, oldRef: string): Promise<Geometry | null> {
   const result = await session.query(oldSectionOutlineSql(roadSection.layout), [Number(oldRef)]);
@@ -146,6 +158,7 @@ function pointOf(stored: EjesStoredReviewPoint, detail: RawDetail | undefined, s
       newRef: candidate.newRef,
       distance: candidate.distance,
       isSuggestion: candidate.newRef === stored.suggestedRef,
+      kind: candidate.kind,
     })),
   };
 }
@@ -161,7 +174,13 @@ function storedRowsOf(stored: readonly EjesStoredReviewPoint[], oldRef: string):
 
 /** The pieces of the split: every stored point lists all of them as candidates, so the first point names them all. */
 const piecesRefsOf = (rows: readonly EjesStoredReviewPoint[]): string[] =>
-  (rows[0]?.candidates.map((candidate) => candidate.newRef) ?? []).sort(byNumericValue);
+  (rows[0]?.candidates.filter((candidate) => candidate.kind === EJES_CANDIDATE_KIND.PIECE).map((candidate) => candidate.newRef) ?? []).sort(byNumericValue);
+
+/** The existing sections the page's points name, each once, in numeric order. */
+const existingRefsOf = (rows: readonly EjesStoredReviewPoint[]): string[] =>
+  [...new Set(rows.flatMap((row) => row.candidates.filter((candidate) => candidate.kind === EJES_CANDIDATE_KIND.EXISTING)).map((candidate) => candidate.newRef))].sort(
+    byNumericValue
+  );
 
 /** The distinct streets of the page: the points' and the old section's, none null. */
 const streetIdcallesOf = (details: readonly RawDetail[], oldIdcalle: string | null): string[] => {
@@ -171,6 +190,7 @@ const streetIdcallesOf = (details: readonly RawDetail[], oldIdcalle: string | nu
 
 interface SplitPageRead {
   pieces: EjesSplitPiece[];
+  existingSections: EjesSplitPiece[];
   oldGeometry: Geometry | null;
   oldIdcalle: string | null;
   details: RawDetail[];
@@ -190,6 +210,8 @@ async function readPage(
   // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
   const pieces = await readPieces(session, tables.staging, piecesRefsOf(rows));
   // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
+  const existingSections = await readExistingSections(session, tables.roadSection, existingRefsOf(pageRows));
+  // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
   const oldGeometry = await readOldGeometry(session, tables.roadSection, params.oldRef);
   // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
   const oldIdcalle = await readOldIdcalle(session, tables.roadSection, params.oldRef);
@@ -197,7 +219,7 @@ async function readPage(
   const details = await readDetails(session, tables, pageRows.map((point) => point.pointId));
   // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
   const streetNames = await readStreetNames(session, tables.circulationWay, streetIdcallesOf(details, oldIdcalle));
-  return { pieces, oldGeometry, oldIdcalle, details, streetNames, addressIssues: tables.addressIssues };
+  return { pieces, existingSections, oldGeometry, oldIdcalle, details, streetNames, addressIssues: tables.addressIssues };
 }
 
 /**
@@ -214,7 +236,7 @@ export async function readEjesSplitPoints(
   if (stored === undefined) return null;
   const rows = storedRowsOf(stored, params.oldRef);
   const pageRows = rows.slice(params.offset, params.offset + params.limit);
-  const empty: SplitPageRead = { pieces: [], oldGeometry: null, oldIdcalle: null, details: [], streetNames: new Map(), addressIssues: [] };
+  const empty: SplitPageRead = { pieces: [], existingSections: [], oldGeometry: null, oldIdcalle: null, details: [], streetNames: new Map(), addressIssues: [] };
   const read = pageRows.length === 0 ? empty : await readSplitPage(params, deps, rows, pageRows);
   const detailById = new Map(read.details.map((detail) => [detail.pointId, detail]));
   const streetOf = streetResolverOf(read.streetNames);
@@ -225,6 +247,7 @@ export async function readEjesSplitPoints(
     limit: params.limit,
     points: pageRows.map((point) => pointOf(point, detailById.get(point.pointId), streetOf)),
     pieces: read.pieces,
+    existingSections: read.existingSections,
     oldGeometry: read.oldGeometry,
     oldStreet: streetOf(read.oldIdcalle),
     addressIssues: read.addressIssues,

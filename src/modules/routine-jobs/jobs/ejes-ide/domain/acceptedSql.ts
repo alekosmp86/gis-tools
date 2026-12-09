@@ -88,5 +88,6 @@ export const buildDropInvalidChoicesSql = (): string =>
   [
     `DELETE FROM ${tmp(LOAD_TEMP.ACC_CHOICE)} AS c`,
     `WHERE NOT EXISTS (SELECT 1 FROM ${tmp(LOAD_TEMP.SPLIT_PTS)} AS p WHERE p.old_ref = c.old_ref AND p.point_id::text = c.point_id AND p.reason IS NOT NULL)`,
-    `OR NOT EXISTS (SELECT 1 FROM ${tmp(LOAD_TEMP.SPLIT)} AS s WHERE s.old_ref = c.old_ref AND s.new_ref = c.new_ref)`,
+    `OR (NOT EXISTS (SELECT 1 FROM ${tmp(LOAD_TEMP.SPLIT)} AS s WHERE s.old_ref = c.old_ref AND s.new_ref = c.new_ref)`,
+    `AND NOT EXISTS (SELECT 1 FROM ${tmp(LOAD_TEMP.SPLIT_CAND)} AS x WHERE x.old_ref = c.old_ref AND x.point_id::text = c.point_id AND x.new_ref = c.new_ref))`,
   ].join(" ");

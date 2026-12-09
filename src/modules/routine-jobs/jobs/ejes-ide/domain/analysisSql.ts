@@ -38,7 +38,7 @@ import { isPieceSql } from "./pieceSql";
 import { renamedStreetsCountColumns, renamedStreetsCtes, renamedStreetsListColumn } from "./renameStreetSql";
 import { groupPieceCtes, removalSinkCtes, type RemovalSinks } from "./removalSql";
 import { copyVariantCte, singleCopyCte } from "./splitHoldSql";
-import { reviewPointCtes, reviewPointsColumn, splitPointCountColumns, splitPointCtes, splitPointSinkCtes } from "./splitPointSql";
+import { reviewPointCtes, reviewPointsColumn, splitExistingSinkCtes, splitPointCountColumns, splitPointCtes, splitPointSinkCtes, type SplitExistingSinks } from "./splitPointSql";
 import { departmentKeepsSql, twinCountColumns, twinCtes, twinGroupCtes, twinListColumn } from "./twinSql";
 import { copyFinalCte, geoTwinCountColumns, geoTwinCtes, geoTwinListColumn, geoTwinSinkCtes, type GeoTwinSinks } from "./geoTwinSql";
 import { pickNamesCopySql, twinPicksValuesCte } from "./twinPickSql";
@@ -54,7 +54,7 @@ import {
   manualSplitsValuesCte,
 } from "./manualSplitSql";
 
-export type AnalysisSinks = RenumberSinks & RemovalSinks & GeoTwinSinks;
+export type AnalysisSinks = RenumberSinks & RemovalSinks & GeoTwinSinks & SplitExistingSinks;
 
 export const ANALYSIS_LIST_ALIAS = {
   SPLITS: "splits_json",
@@ -278,6 +278,7 @@ function classifiedCtes(): string[] {
       [
         "SELECT s.ref, s.idcalle, s.nombre, s.geom, s.departamento, s.localidad, s.tipo, s.fuente,",
         "c.id AS cur_id, c.idcalle AS cur_idcalle, w.name AS cur_name, c.type_id AS cur_type_id, c.font_id AS cur_font_id, c.geometry AS cur_geometry,",
+        "(c.id IS NOT NULL AND s.idcalle IS DISTINCT FROM c.idcalle) AS street_changed,",
         "tm.id::text AS new_type_id, fm.id::text AS new_font_id",
         `FROM ${q("stg")} AS s`,
         `LEFT JOIN ${q("cur")} AS c ON c.ref = s.ref`,
@@ -290,7 +291,7 @@ function classifiedCtes(): string[] {
       "classified",
       [
         "SELECT m.*, (m.cur_id IS NULL) AS is_new,",
-        "(m.cur_id IS NOT NULL AND (m.nombre IS DISTINCT FROM m.cur_name OR m.idcalle IS DISTINCT FROM m.cur_idcalle",
+        "(m.cur_id IS NOT NULL AND (m.nombre IS DISTINCT FROM m.cur_name OR m.street_changed",
         "OR m.new_type_id IS DISTINCT FROM m.cur_type_id OR m.new_font_id IS DISTINCT FROM m.cur_font_id)) AS attr_changed,",
         `(m.cur_id IS NOT NULL AND ${geometriesDifferSql("m.cur_geometry", "m.geom")}) AS geom_changed`,
         `FROM ${q("matched")} AS m`,
@@ -479,9 +480,10 @@ function listColumns(): string[] {
   const splitSelect = [
     'SELECT s.ref AS "old_ref", s.idcalle AS "idcalle", s.new_refs AS "new_refs", COALESCE(ap.points, 0) + COALESCE(apid.points, 0) AS "points",',
     'COALESCE(st.ref_points, 0) AS "ref_points", COALESCE(st.auto_points, 0) AS "auto_points", COALESCE(st.review_points, 0) AS "review_points", COALESCE(st.no_geometry_points, 0) AS "no_geometry_points", COALESCE(st.far_points, 0) AS "far_points",',
-    'hg.hold_reason AS "held_reason", COALESCE(NOT rf.fits, false) AS "review_incomplete", s.manual AS "manual",',
+    'hg.hold_reason AS "held_reason", COALESCE(NOT rf.fits, false) AS "review_incomplete", s.manual AS "manual", COALESCE(er.refs, \'{}\'::text[]) AS "existing_refs",',
     's.covered / NULLIF(s.len, 0) AS "coverage", s.len AS "old_length", s.new_len AS "new_length", s.outside_len AS "outside_length"',
     `FROM ${q("splits")} AS s LEFT JOIN ${q("ap")} AS ap ON ap.ref = s.ref LEFT JOIN ${q("ap")} AS apid ON apid.ref = s.id::text LEFT JOIN ${q("split_stats")} AS st ON st.old_id = s.id`,
+    `LEFT JOIN ${q("split_existing_refs")} AS er ON er.old_id = s.id`,
     `LEFT JOIN ${q("split_groups")} AS hg ON hg.old_id = s.id LEFT JOIN ${q("review_fit")} AS rf ON rf.old_id = s.id ORDER BY s.ref`,
   ].join(" ");
   const mergeSelect = `SELECT m.new_ref AS "new_ref", m.idcalle AS "idcalle", m.old_refs AS "old_refs", m.points AS "points", m.coverage AS "coverage", m.old_len AS "old_length", m.new_len AS "new_length", m.outside_len AS "outside_length" FROM ${q("merges")} AS m ORDER BY m.new_ref`;
@@ -587,6 +589,7 @@ export function buildEjesAnalysisSql(
     ...(sinks === undefined ? [] : geoTwinSinkCtes(sinks)),
     ...splitPointCtes(layouts),
     ...(sinks === undefined ? [] : splitPointSinkCtes(sinks.splitPoints)),
+    ...(sinks === undefined ? [] : splitExistingSinkCtes(sinks.splitCandidates)),
     ...reviewPointCtes(),
     ...clocCtes(layouts),
     ...renamedStreetsCtes(layouts),

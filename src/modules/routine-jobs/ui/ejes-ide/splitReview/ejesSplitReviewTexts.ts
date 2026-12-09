@@ -41,6 +41,8 @@ export const EJES_SPLIT_REVIEW_TEXT = {
   SPLIT_CAP_NOTE: `Se alcanzó el límite de ${ACCEPTED_KEYS_LIMIT} tramos aceptados: no se aceptan más.`,
   ADDRESS_NOTE_PREFIX: "Geometría de direcciones: ",
   PIECE_LABEL: (newRef: string): string => `Tramo nuevo ${newRef}`,
+  EXISTING_LABEL: (ref: string): string => `Tramo existente ${ref}`,
+  EXISTING_NOTE: "Tramo que ya está en carto y no cambia con esta carga: confírmelo punto a punto.",
   OLD_SECTION_LABEL: (oldRef: string): string => `Tramo anterior ${oldRef}`,
   DISTANCE_TEXT: (meters: number): string => `${meters} m del punto`,
   METERS: (meters: string): string => `${meters} m`,

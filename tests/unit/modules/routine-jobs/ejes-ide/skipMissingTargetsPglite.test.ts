@@ -18,6 +18,7 @@ const DROP_TEMP_TABLES_SQL = `
   CREATE TEMP TABLE ej_acc_choice (old_ref text, point_id text, new_ref text);
   CREATE TEMP TABLE ej_split_pts (old_ref text, point_id bigint, reason text);
   CREATE TEMP TABLE ej_split (old_ref text, new_ref text);
+  CREATE TEMP TABLE ej_split_cand (old_ref text, point_id bigint, new_ref text);
 `;
 
 async function createSkipDatabase(): Promise<PGlite> {
@@ -341,6 +342,14 @@ describe("buildDropInvalidChoicesSql against PostgreSQL", () => {
     await database.exec("INSERT INTO ej_split_pts VALUES ('A', 10, 'review_required'); INSERT INTO ej_split VALUES ('A', 'P1');");
 
     expect(await remainingChoices(database)).toEqual([]);
+  });
+
+  it("should keep a choice naming an existing section listed for its point, and drop the same section for another point", async () => {
+    await database.exec(
+      "INSERT INTO ej_acc_choice VALUES ('A', '10', 'E1'), ('A', '11', 'E1'); INSERT INTO ej_split_pts VALUES ('A', 10, 'ambiguous'), ('A', 11, 'ambiguous'); INSERT INTO ej_split_cand VALUES ('A', 10, 'E1');"
+    );
+
+    expect(await remainingChoices(database)).toEqual(["A|10|E1"]);
   });
 
   it("should drop a choice whose point id is absent from the review points of the split", async () => {

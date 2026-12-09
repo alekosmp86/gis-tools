@@ -7,6 +7,7 @@ import type {
   EJES_LOAD_ROLES,
   EJES_SPLIT_POINTS_ROLES,
   EJES_SUMMARY_COUNT_KEYS,
+  EjesCandidateKind,
   EjesKeptByDiscardedReason,
   EjesPointReason,
   EjesSkipKind,
@@ -181,6 +182,8 @@ export interface EjesSplitRow {
   oldRef: string;
   idcalle: string | null;
   newRefs: string[];
+  /** The existing sections (`kind` existing) the review points of this split may go to, by `reftramo`; absent on rows made without them. */
+  existingRefs?: string[];
   /** Every access point of the old section: by `reftramo` and by `road_section.id`. */
   points: number;
   /** The points by `reftramo` that the split decides on (the four counts below add up to this one). */
@@ -350,10 +353,11 @@ export interface EjesFingerprint {
   digest: string;
 }
 
-/** A candidate piece of a stored review point: its `reftramo` and its distance in metres (null without geometry). */
+/** A candidate of a stored review point: a piece of its split or an existing section that stays; its distance in metres (null without geometry). */
 export interface EjesStoredCandidate {
   newRef: string;
   distance: number | null;
+  kind: EjesCandidateKind;
 }
 
 /** A review point of a dry run, kept server side for its review (never in the job status). */
@@ -496,6 +500,7 @@ export interface EjesSplitPointCandidate {
   newRef: string;
   distance: number | null;
   isSuggestion: boolean;
+  kind: EjesCandidateKind;
 }
 
 export interface EjesSplitReviewPoint {
@@ -532,6 +537,8 @@ export interface EjesSplitPointsPage {
   limit: number;
   points: EjesSplitReviewPoint[];
   pieces: EjesSplitPiece[];
+  /** The existing sections (`kind` existing) the page's points name, in WGS84; their `newRef` is the section's `reftramo`. */
+  existingSections: EjesSplitPiece[];
   /** The old section in WGS84; null when the section has no geometry. */
   oldGeometry: Geometry | null;
   /** The street of the old section; null when the section is not found or has no `idcalle`. */

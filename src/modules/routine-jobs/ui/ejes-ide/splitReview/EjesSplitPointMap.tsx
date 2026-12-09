@@ -25,7 +25,7 @@ export interface EjesSplitPointMapProps {
   collection: FeatureCollection;
 }
 
-/** The point, the old section and every piece of the split on the shared map; the pieces are labelled with their chosen and suggested marks. */
+/** The point, the old section and every piece of the split on the shared map; the legend names them with their chosen and suggested marks, and the map carries no labels. */
 export function EjesSplitPointMap({ collection }: EjesSplitPointMapProps) {
   if (collection.features.length === 0) return <p className={styles.note}>{EJES_SPLIT_REVIEW_TEXT.MAP_EMPTY}</p>;
   return (
@@ -36,8 +36,8 @@ export function EjesSplitPointMap({ collection }: EjesSplitPointMapProps) {
           title={EJES_SPLIT_REVIEW_TEXT.MAP_TITLE}
           showPopups={false}
           labelProperty={OUTLINE_LABEL_PROPERTY}
+          showLabels={false}
           legendFromLabels
-          codedLabels
           clearOnBackgroundClick
           fillParent
         />

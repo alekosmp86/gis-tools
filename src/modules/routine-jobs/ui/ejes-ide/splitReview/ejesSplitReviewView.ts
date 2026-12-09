@@ -1,7 +1,7 @@
 import type { Feature, FeatureCollection, Geometry } from "geojson";
 import { formatNumber } from "@/core/common/ValueFormatter";
 import { MAP_SECTION_TYPE, MAP_SPLIT_PIECE_TYPES } from "@/core/constants/mapConstants";
-import { EJES_POINT_REASON } from "../../../jobs/ejes-ide/constants";
+import { EJES_CANDIDATE_KIND, EJES_POINT_REASON, type EjesCandidateKind } from "../../../jobs/ejes-ide/constants";
 import type { EjesSplitPiece, EjesSplitPointCandidate, EjesSplitReviewPoint, EjesStreet } from "../../../jobs/ejes-ide/types";
 import type { EjesPointChoiceRequest } from "../shared/ejesIdeClientTypes";
 import { OUTLINE_LABEL_PROPERTY } from "../../shared/map/outlineMapCollection";
@@ -59,35 +59,46 @@ export const splitStreetViewOf = (pointStreet: EjesStreet | null, oldStreet: Eje
 export const chosenByPointOf = (choices: readonly EjesPointChoiceKey[], oldRef: string): Map<string, string> =>
   new Map(choices.filter((choice) => choice.oldRef === oldRef).map((choice) => [choice.pointId, choice.newRef]));
 
-/** The suggestion of a point: its nearest piece, when the point has one (no geometry, no suggestion). */
-const suggestionOf = (point: EjesSplitReviewPoint): string | null =>
-  point.candidates.find((candidate) => candidate.isSuggestion)?.newRef ?? null;
+/** The suggestion of a point: its nearest candidate, when the point has one (no geometry, no suggestion). */
+const suggestedCandidateOf = (point: EjesSplitReviewPoint): EjesSplitPointCandidate | undefined =>
+  point.candidates.find((candidate) => candidate.isSuggestion);
 
-/** The destinations an "Aceptar sugeridos" adds: the suggestion of each ambiguous point the user has not decided yet. */
+/** The destinations an "Aceptar sugeridos" adds: the suggested piece of each ambiguous point the user has not decided yet; an existing section is never bulk-assigned. */
 export const suggestedChoicesOf = (
   points: readonly EjesSplitReviewPoint[],
   chosenByPoint: ReadonlyMap<string, string>
 ): EjesPointChoiceRequest[] =>
   points.flatMap((point) => {
     if (point.reason !== EJES_POINT_REASON.AMBIGUOUS || chosenByPoint.has(point.pointId)) return [];
-    const suggested = suggestionOf(point);
-    return suggested === null ? [] : [{ pointId: point.pointId, newRef: suggested }];
+    const suggested = suggestedCandidateOf(point);
+    if (suggested === undefined || suggested.kind !== EJES_CANDIDATE_KIND.PIECE) return [];
+    return [{ pointId: point.pointId, newRef: suggested.newRef }];
   });
 
 const candidateTypeOf = (pieceIndex: number): string => MAP_SPLIT_PIECE_TYPES[pieceIndex % MAP_SPLIT_PIECE_TYPES.length];
 
-const candidateOf = (point: EjesSplitReviewPoint, newRef: string): EjesSplitPointCandidate | undefined =>
-  point.candidates.find((candidate) => candidate.newRef === newRef);
+const candidateOf = (point: EjesSplitReviewPoint, kind: EjesCandidateKind, newRef: string): EjesSplitPointCandidate | undefined =>
+  point.candidates.find((candidate) => candidate.kind === kind && candidate.newRef === newRef);
 
 const distanceTextOf = (candidate: EjesSplitPointCandidate | undefined): string | null => {
   if (candidate === undefined || candidate.distance === null) return null;
   return EJES_SPLIT_REVIEW_TEXT.METERS(formatNumber(candidate.distance));
 };
 
-/** The name of a piece on the map and in its legend: the same text as the list, with its distance and marks. */
-const pieceLabelOf = (newRef: string, candidate: EjesSplitPointCandidate | undefined, suggested: boolean, chosen: boolean): string => {
+/** The name of a candidate: a piece's or an existing section's label, the same text in the list, on the map and in the legend. */
+export const candidateNameOf = (kind: EjesCandidateKind, newRef: string): string =>
+  kind === EJES_CANDIDATE_KIND.EXISTING ? EJES_SPLIT_REVIEW_TEXT.EXISTING_LABEL(newRef) : EJES_SPLIT_REVIEW_TEXT.PIECE_LABEL(newRef);
+
+/** The map name of a candidate with its distance and marks. */
+const candidateLabelOf = (
+  kind: EjesCandidateKind,
+  newRef: string,
+  candidate: EjesSplitPointCandidate | undefined,
+  suggested: boolean,
+  chosen: boolean
+): string => {
   const marks: (string | null)[] = [suggested ? EJES_SPLIT_REVIEW_TEXT.SUGGESTED : null, chosen ? EJES_SPLIT_REVIEW_TEXT.CHOSEN : null];
-  const parts: (string | null)[] = [EJES_SPLIT_REVIEW_TEXT.PIECE_LABEL(newRef), distanceTextOf(candidate), ...marks];
+  const parts: (string | null)[] = [candidateNameOf(kind, newRef), distanceTextOf(candidate), ...marks];
   return parts.filter((part): part is string => part !== null).join(" · ");
 };
 
@@ -99,30 +110,35 @@ const featureOf = (geometry: Geometry, type: string, label: string): Feature => 
 
 export interface SplitPointMapSource {
   pieces: readonly EjesSplitPiece[];
+  existingSections: readonly EjesSplitPiece[];
   oldGeometry: Geometry | null;
 }
 
-/** The map of one point: the old section, every piece in its own colour (the chosen and the suggested one are named), and the point. */
+/** The map of one point: the old section, every piece in its own colour, the existing sections the point names (dashed), and the point. The chosen and the suggested candidate are named. */
 export function splitPointMapOf(
   source: SplitPointMapSource,
   oldRef: string,
   point: EjesSplitReviewPoint,
   chosenRef: string | undefined
 ): FeatureCollection {
-  const suggested = suggestionOf(point);
+  const suggested = suggestedCandidateOf(point);
+  const isSuggested = (kind: EjesCandidateKind, newRef: string): boolean => suggested?.kind === kind && suggested.newRef === newRef;
   const features: Feature[] = [];
   if (source.oldGeometry !== null) {
     features.push(featureOf(source.oldGeometry, MAP_SECTION_TYPE.OLD, EJES_SPLIT_REVIEW_TEXT.OLD_SECTION_LABEL(oldRef)));
   }
-  source.pieces.forEach((piece, pieceIndex) =>
-    features.push(
-      featureOf(
-        piece.geometry,
-        candidateTypeOf(pieceIndex),
-        pieceLabelOf(piece.newRef, candidateOf(point, piece.newRef), piece.newRef === suggested, piece.newRef === chosenRef)
-      )
-    )
-  );
+  source.pieces.forEach((piece, pieceIndex) => {
+    const kind = EJES_CANDIDATE_KIND.PIECE;
+    const label = candidateLabelOf(kind, piece.newRef, candidateOf(point, kind, piece.newRef), isSuggested(kind, piece.newRef), piece.newRef === chosenRef);
+    features.push(featureOf(piece.geometry, candidateTypeOf(pieceIndex), label));
+  });
+  source.existingSections.forEach((section) => {
+    const kind = EJES_CANDIDATE_KIND.EXISTING;
+    const candidate = candidateOf(point, kind, section.newRef);
+    if (candidate === undefined) return;
+    const label = candidateLabelOf(kind, section.newRef, candidate, isSuggested(kind, section.newRef), section.newRef === chosenRef);
+    features.push(featureOf(section.geometry, MAP_SECTION_TYPE.EXISTING, label));
+  });
   if (point.geometry !== null) {
     features.push(featureOf(point.geometry, MAP_SECTION_TYPE.ACCESS_POINT, `${EJES_SPLIT_REVIEW_TEXT.POINT_TITLE} ${point.pointId}`));
   }

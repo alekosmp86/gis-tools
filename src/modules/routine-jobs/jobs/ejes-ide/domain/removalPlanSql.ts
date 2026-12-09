@@ -136,7 +136,7 @@ export const buildMissingTargetsTableSql = (layouts: EjesLayouts): string =>
       `SELECT 'move' AS src, n.old_ref, n.new_ref FROM ${tmp(LOAD_TEMP.MOVE)} AS n`,
       ") AS t",
       `WHERE NOT EXISTS (SELECT 1 FROM ${tmp(LOAD_TEMP.COPY)} AS c WHERE c.ref = t.new_ref)`,
-      `AND NOT EXISTS (SELECT 1 FROM ${q("cur")} AS r WHERE r.ref = t.new_ref)`,
+      `AND (NOT EXISTS (SELECT 1 FROM ${q("cur")} AS r WHERE r.ref = t.new_ref) OR (t.src = 'split' AND t.new_ref IN (SELECT d.ref FROM ${tmp(LOAD_TEMP.DEL)} AS d)))`,
     ].join(" ")
   );
 

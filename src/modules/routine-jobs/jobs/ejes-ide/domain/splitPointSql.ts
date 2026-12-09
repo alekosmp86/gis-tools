@@ -3,6 +3,7 @@ import {
   ACCESS_POINT_COLUMN,
   ADDRESS_COLUMN,
   AMBIGUOUS_POINT_GAP_M,
+  EJES_CANDIDATE_KIND,
   EJES_POINT_REASON,
   EJES_SRID,
   FAR_POINT_REPORT_M,
@@ -10,11 +11,14 @@ import {
   REPLACEMENT_MIN_OLD_LENGTH_M,
   REPLACEMENT_PIECES,
   REPLACEMENT_POINT_MAX_EXTRA_DISTANCE_M,
+  REVIEW_EXISTING_CANDIDATES_PER_POINT,
+  REVIEW_EXISTING_SECTION_MAX_DISTANCE_M,
   REVIEW_POINTS_STORE_LIMIT,
+  ROAD_SECTION_COLUMN,
 } from "../constants";
 import type { EjesLayouts } from "../types";
 import { isPieceSql } from "./pieceSql";
-import { col, countOf, table } from "./layoutSql";
+import { col, countOf, scopedTable, table } from "./layoutSql";
 import { MANUAL_CTE } from "./manualSplitSql";
 import { canonicalTextSql } from "./stagingSql";
 
@@ -22,7 +26,17 @@ import { canonicalTextSql } from "./stagingSql";
 export const buildCreateSplitPointTableSql = (name: string): string =>
   `CREATE TEMP TABLE ${q(name)} (old_id bigint, old_ref text, point_id bigint, new_ref text, reason text, far boolean) ON COMMIT DROP`;
 
+/** One row per (review point, existing section that stays) the load may move the point to: the old `reftramo`, the point and the section's `reftramo`. */
+export const buildCreateSplitCandTableSql = (name: string): string =>
+  `CREATE TEMP TABLE ${q(name)} (old_ref text, point_id bigint, new_ref text) ON COMMIT DROP`;
+
+export interface SplitExistingSinks {
+  splitCandidates: string;
+}
+
 const reasonLiteral = (reason: string): string => `'${reason}'`;
+
+const candidateKindLiteral = (kind: string): string => `'${kind}'`;
 
 /**
  * The points of every split, by `reftramo` only (the `road_section.id` links are counted by the split rows, not moved). A point goes to
@@ -110,6 +124,17 @@ export function splitPointCtes(layouts: EjesLayouts): string[] {
       ].join(" ")
     ),
     cte(
+      "split_existing_kept",
+      [
+        `SELECT c.id, c.ref FROM ${q("cur")} AS c WHERE c.ref IN (SELECT k.ref FROM ${q("copy_refs")} AS k)`,
+        `AND c.id NOT IN (SELECT x.id FROM ${q("removed")} AS x)`,
+        `AND c.ref IN (SELECT w.ref FROM ${q("cur_rows")} AS w WHERE w.rows = 1)`,
+        `AND NOT EXISTS (SELECT 1 FROM ${q("classified")} AS m WHERE m.cur_id = c.id AND (m.street_changed OR m.geom_changed))`,
+      ].join(" ")
+    ),
+    cte("split_existing_dist", existingDistSql(layouts)),
+    cte("split_existing_refs", `SELECT x.old_id, array_agg(DISTINCT x.new_ref ORDER BY x.new_ref) AS refs FROM ${q("split_existing_dist")} AS x GROUP BY x.old_id`),
+    cte(
       "split_stats",
       [
         "SELECT d.old_id, count(*) AS ref_points,",
@@ -123,11 +148,42 @@ export function splitPointCtes(layouts: EjesLayouts): string[] {
   ];
 }
 
+/**
+ * The existing sections that a review point of a split may also go to: the `REVIEW_EXISTING_CANDIDATES_PER_POINT` nearest sections within
+ * `REVIEW_EXISTING_SECTION_MAX_DISTANCE_M` of an ambiguous point, on the street of its old section, that stay after the load and are not
+ * one of the split's own pieces. The base table is read (not `cur`) so its spatial index applies.
+ */
+function existingDistSql(layouts: EjesLayouts): string {
+  const road = (logical: string): string => `r.${col(layouts, "ROAD_SECTION", logical)}`;
+  const reference = canonicalTextSql(road(ROAD_SECTION_COLUMN.REFTRAMO));
+  return [
+    `SELECT d.old_id, d.old_ref, d.point_id, x.ref AS new_ref, x.dist`,
+    `FROM ${q("split_point_decided")} AS d JOIN ${q("split_points")} AS sp ON sp.old_id = d.old_id AND sp.point_id = d.point_id`,
+    `JOIN ${q("splits")} AS s ON s.id = d.old_id`,
+    `CROSS JOIN LATERAL (SELECT ${reference} AS ref, ST_Distance(sp.geom, ${road(ROAD_SECTION_COLUMN.GEOMETRY)}) AS dist`,
+    `FROM ${scopedTable(layouts, "ROAD_SECTION")} AS r`,
+    `WHERE ${road(ROAD_SECTION_COLUMN.ID)} IN (SELECT k.id FROM ${q("split_existing_kept")} AS k)`,
+    `AND ST_DWithin(${road(ROAD_SECTION_COLUMN.GEOMETRY)}, sp.geom, ${REVIEW_EXISTING_SECTION_MAX_DISTANCE_M})`,
+    `AND ${canonicalTextSql(road(ROAD_SECTION_COLUMN.CIRCULATION_WAY))} = s.idcalle`,
+    `AND NOT EXISTS (SELECT 1 FROM ${q("split_piece_geo")} AS pg WHERE pg.old_id = d.old_id AND pg.new_ref = ${reference})`,
+    `ORDER BY dist LIMIT ${REVIEW_EXISTING_CANDIDATES_PER_POINT}) AS x`,
+    `WHERE d.reason = ${reasonLiteral(EJES_POINT_REASON.AMBIGUOUS)} AND sp.geom IS NOT NULL`,
+  ].join(" ");
+}
+
 /** The data-modifying CTE that writes every decided point into the temp table the load reads (PostgreSQL runs it although nothing reads it). */
 export const splitPointSinkCtes = (sinkTable: string): string[] => [
   cte(
     "split_point_sink",
     `INSERT INTO ${sinkTable} (old_id, old_ref, point_id, new_ref, reason, far) SELECT d.old_id, d.old_ref, d.point_id, d.new_ref, d.reason, d.far FROM ${q("split_point_decided")} AS d RETURNING 1`
+  ),
+];
+
+/** The data-modifying CTE that writes the existing-section candidates of the review points into the temp table the load reads. */
+export const splitExistingSinkCtes = (sinkTable: string): string[] => [
+  cte(
+    "split_existing_sink",
+    `INSERT INTO ${sinkTable} (old_ref, point_id, new_ref) SELECT x.old_ref, x.point_id, x.new_ref FROM ${q("split_existing_dist")} AS x RETURNING 1`
   ),
 ];
 
@@ -138,13 +194,36 @@ export const splitPointSinkCtes = (sinkTable: string): string[] => [
  */
 export const reviewPointCtes = (): string[] => [
   cte(
+    "review_candidates",
+    [
+      `SELECT d.old_id, d.point_id, pg.new_ref, ST_Distance(sp.geom, pg.geom) AS dist, ${candidateKindLiteral(EJES_CANDIDATE_KIND.PIECE)} AS kind`,
+      `FROM ${q("split_point_decided")} AS d JOIN ${q("split_points")} AS sp ON sp.old_id = d.old_id AND sp.point_id = d.point_id JOIN ${q("split_piece_geo")} AS pg ON pg.old_id = d.old_id`,
+      "WHERE d.reason IS NOT NULL",
+      "UNION ALL",
+      `SELECT x.old_id, x.point_id, x.new_ref, x.dist, ${candidateKindLiteral(EJES_CANDIDATE_KIND.EXISTING)} AS kind FROM ${q("split_existing_dist")} AS x`,
+    ].join(" ")
+  ),
+  cte(
+    "review_ranked",
+    `SELECT c.old_id, c.point_id, c.new_ref, c.dist, c.kind, row_number() OVER (PARTITION BY c.old_id, c.point_id ORDER BY c.dist NULLS LAST, CAST(c.new_ref AS numeric)) AS rnk FROM ${q("review_candidates")} AS c`
+  ),
+  cte(
+    "review_list",
+    [
+      "SELECT r.old_id, r.point_id, min(r.new_ref) FILTER (WHERE r.rnk = 1) AS top_ref,",
+      "json_agg(json_build_object('newRef', r.new_ref, 'distance', ROUND(r.dist::numeric, 1)::float8, 'kind', r.kind) ORDER BY r.rnk) AS candidates",
+      `FROM ${q("review_ranked")} AS r GROUP BY r.old_id, r.point_id`,
+    ].join(" ")
+  ),
+  cte(
     "review_rows",
     [
-      "SELECT d.old_id, d.old_ref, d.point_id, d.reason, d.new_ref AS suggested_ref,",
-      "COALESCE((SELECT json_agg(json_build_object('newRef', pg.new_ref, 'distance', ROUND(ST_Distance(sp.geom, pg.geom)::numeric, 1)::float8)",
-      "ORDER BY ST_Distance(sp.geom, pg.geom) NULLS LAST, CAST(pg.new_ref AS numeric))",
-      `FROM ${q("split_piece_geo")} AS pg WHERE pg.old_id = d.old_id), '[]'::json) AS candidates`,
+      "SELECT d.old_id, d.old_ref, d.point_id, d.reason, CASE",
+      `WHEN d.reason = ${reasonLiteral(EJES_POINT_REASON.AMBIGUOUS)} AND sp.geom IS NOT NULL THEN COALESCE(l.top_ref, d.new_ref)`,
+      "ELSE d.new_ref END AS suggested_ref,",
+      "COALESCE(l.candidates, '[]'::json) AS candidates",
       `FROM ${q("split_point_decided")} AS d JOIN ${q("split_points")} AS sp ON sp.old_id = d.old_id AND sp.point_id = d.point_id`,
+      `LEFT JOIN ${q("review_list")} AS l ON l.old_id = d.old_id AND l.point_id = d.point_id`,
       "WHERE d.reason IS NOT NULL",
     ].join(" ")
   ),

@@ -22,6 +22,12 @@ export interface SplitPointsLoad {
   retry: () => void;
 }
 
+/** The existing sections of a page that the loaded pages do not have yet: each page names its own points' sections. */
+const newSectionsOf = (loaded: EjesSplitPointsPage, page: EjesSplitPointsPage): EjesSplitPointsPage["existingSections"] => {
+  const known = new Set(loaded.existingSections.map((section) => section.newRef));
+  return page.existingSections.filter((section) => !known.has(section.newRef));
+};
+
 /** Reads every page of the review points of one split: the next page starts where the loaded points end. */
 async function readAllPoints(
   base: EjesSplitPointsBase,
@@ -31,7 +37,14 @@ async function readAllPoints(
   const offset = collected === null ? 0 : collected.points.length;
   const page = await client.fetchEjesSplitPoints({ ...base, oldRef, offset, limit: SPLIT_POINTS_PAGE_LIMIT });
   const merged: EjesSplitPointsPage =
-    collected === null ? page : { ...collected, total: page.total, points: [...collected.points, ...page.points] };
+    collected === null
+      ? page
+      : {
+          ...collected,
+          total: page.total,
+          points: [...collected.points, ...page.points],
+          existingSections: [...collected.existingSections, ...newSectionsOf(collected, page)],
+        };
   const complete = page.points.length === 0 || merged.points.length >= page.total;
   return complete ? merged : readAllPoints(base, oldRef, merged);
 }

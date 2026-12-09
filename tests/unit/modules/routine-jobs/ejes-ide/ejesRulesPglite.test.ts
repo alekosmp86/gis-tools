@@ -8,6 +8,7 @@ import { createStepTimer } from "@/modules/routine-jobs/jobs/cargar-padrones/ser
 import { runEjesPersistTransaction, type EjesPersistOutcome } from "@/modules/routine-jobs/jobs/ejes-ide/services/writeEjesSteps";
 import {
   createEjesDatabase,
+  insertAddress,
   insertPadron,
   insertPoints,
   insertSection,
@@ -530,6 +531,75 @@ describe("ejes load rules on PGlite (EJL-12, EJL-14, EJL-17, EJL-18, EJL-19, EJL
       const classifications = log.filter((sql) => /"stg" AS \(/.test(sql));
       expect(classifications).toHaveLength(1);
       expect(log.filter((sql) => /INSERT INTO pg_temp\."ej_renum"/.test(sql))).toHaveLength(1);
+    });
+  });
+
+  describe("review points that may stay on an existing section (EJS-6)", () => {
+    const OLD_REF = 6001;
+    const EXISTING_REF = "6005";
+    const TOP_HALF_SPLIT = [{ oldRef: String(OLD_REF), newRefs: ["6002", "6003"] }];
+    const analysisOfSplit = () => readAnalysis(sessionOn(database), ejesLayouts(), [], TOP_HALF_SPLIT);
+
+    /**
+     * Old section 6001 (0:100) on street 5 is manually split into 6002 (0:25) and 6003 (25:50), the top half: automatic splits need
+     * pieces that cover the whole old section. Unchanged 6005 (125:150) on the same street lies 25 m
+     * beyond the lower half. Points: 10 (top half, automatic), 90 and 100 (lower half, ambiguous). Also seeded: 6007 (140:150) on the same
+     * street and removed by the load, and 6008 (125:150) unchanged on another street.
+     */
+    const seedSplitBesideExisting = async (): Promise<{ top: number; low: number; end: number }> => {
+      await insertWay(database, 5, "CALLE CINCO");
+      await insertWay(database, 9, "CALLE NUEVE");
+      await insertSection(database, { ref: OLD_REF, calle: 5, geom: "0:100", distance: "100.00" });
+      await insertSection(database, { ref: 6005, calle: 5, geom: "125:150", distance: "25.00" });
+      await insertSection(database, { ref: 6007, calle: 5, geom: "140:150", distance: "10.00" });
+      await insertSection(database, { ref: 6008, calle: 9, geom: "125:150", distance: "25.00" });
+      const [top] = await insertPoints(database, String(OLD_REF), 1);
+      const [low, end] = await insertPoints(database, String(OLD_REF), 2);
+      await insertAddress(database, top, "10:10");
+      await insertAddress(database, low, "90:90");
+      await insertAddress(database, end, "100:100");
+      await insertStaging(database, [
+        { ref: "6002", calle: "5", nombre: "CALLE CINCO", geom: "0:25" },
+        { ref: "6003", calle: "5", nombre: "CALLE CINCO", geom: "25:50" },
+        { ref: "6005", calle: "5", nombre: "CALLE CINCO", geom: "125:150" },
+        { ref: "6008", calle: "9", nombre: "CALLE NUEVE", geom: "125:150" },
+      ]);
+      return { top, low, end };
+    };
+
+    const reviewPointsSorted = async (): Promise<Array<{ pointId: string; reason: string; suggestedRef: string | null; candidates: Array<{ newRef: string; distance: number | null; kind: string }> }>> => {
+      const analysis = await analysisOfSplit();
+      return (analysis.reviewPoints ?? []).sort((a, b) => Number(a.pointId) - Number(b.pointId));
+    };
+
+    it("should list the lower points as ambiguous review points whose nearest candidate is the existing section, with the automatic count unchanged", async () => {
+      const { low, end } = await seedSplitBesideExisting();
+
+      const analysis = await analysisOfSplit();
+      const points = await reviewPointsSorted();
+
+      expect(analysis.splits.map((row) => [row.oldRef, row.autoPoints, row.reviewPoints])).toEqual([[String(OLD_REF), 1, 2]]);
+      expect(points.map((point) => [point.pointId, point.reason, point.suggestedRef])).toEqual([
+        [String(low), "ambiguous", EXISTING_REF],
+        [String(end), "ambiguous", EXISTING_REF],
+      ]);
+      expect(points[0].candidates).toEqual([
+        { newRef: EXISTING_REF, distance: 35, kind: "existing" },
+        { newRef: "6003", distance: 40, kind: "piece" },
+        { newRef: "6002", distance: 65, kind: "piece" },
+      ]);
+    });
+
+    it("should never list an unchanged section of another street or a section the load removes as a candidate", async () => {
+      await seedSplitBesideExisting();
+
+      const points = await reviewPointsSorted();
+
+      for (const point of points) {
+        expect(point.candidates.filter((candidate) => candidate.kind === "existing").map((candidate) => candidate.newRef)).toEqual([EXISTING_REF]);
+      }
+      expect(points.flatMap((point) => point.candidates.map((candidate) => candidate.newRef))).not.toContain("6007");
+      expect(points.flatMap((point) => point.candidates.map((candidate) => candidate.newRef))).not.toContain("6008");
     });
   });
 });

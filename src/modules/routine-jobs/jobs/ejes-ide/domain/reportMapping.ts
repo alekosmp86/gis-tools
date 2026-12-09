@@ -1,6 +1,6 @@
 import { listOf, nullableNumber, numberOf, textOf, type Row } from "../../shared/rowMapping";
 import { shortNameOf } from "./shortName";
-import { EJES_POINT_REASON, TWIN_CLASS, type EjesKeptByDiscardedReason, type EjesSkipReason, type GeoTwinRole, type ManualSplitReason, type RenumberSkipReason, type TwinClass } from "../constants";
+import { EJES_CANDIDATE_KIND, EJES_POINT_REASON, TWIN_CLASS, type EjesKeptByDiscardedReason, type EjesSkipReason, type GeoTwinRole, type ManualSplitReason, type RenumberSkipReason, type TwinClass } from "../constants";
 import { ANALYSIS_LIST_ALIAS } from "./analysisSql";
 import type {
   EjesStoredCandidate,
@@ -30,7 +30,11 @@ const textsOf = (value: unknown): string[] => (Array.isArray(value) ? value.map(
 
 const unknownValueOf = (row: Row): EjesUnknownValue => ({ value: textOf(row.value), rows: numberOf(row.rows) });
 
-const candidateOf = (row: Row): EjesStoredCandidate => ({ newRef: String(row.newRef), distance: nullableNumber(row.distance) });
+const candidateOf = (row: Row): EjesStoredCandidate => ({
+  newRef: String(row.newRef),
+  distance: nullableNumber(row.distance),
+  kind: row.kind === EJES_CANDIDATE_KIND.EXISTING ? EJES_CANDIDATE_KIND.EXISTING : EJES_CANDIDATE_KIND.PIECE,
+});
 
 const reviewPointOf = (row: Row): EjesStoredReviewPoint => ({
   oldRef: textOf(row.oldRef) ?? "",
@@ -59,6 +63,7 @@ const splitOf = (row: Row): EjesSplitRow => ({
   oldRef: textOf(row.old_ref) ?? "",
   idcalle: textOf(row.idcalle),
   newRefs: textsOf(row.new_refs),
+  existingRefs: textsOf(row.existing_refs),
   points: numberOf(row.points),
   refPoints: numberOf(row.ref_points),
   autoPoints: numberOf(row.auto_points),

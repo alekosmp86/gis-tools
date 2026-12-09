@@ -22,6 +22,7 @@ export const LOAD_TEMP = {
   DROPPED: "ej_dropped",
   SPLIT: "ej_split",
   SPLIT_PTS: "ej_split_pts",
+  SPLIT_CAND: "ej_split_cand",
   SPLIT_PLAN: "ej_split_plan",
   SPLIT_FINAL: "ej_split_final",
   SKIPPED: "ej_skipped",
