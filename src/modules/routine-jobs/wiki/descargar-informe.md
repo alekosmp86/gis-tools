@@ -1,7 +1,8 @@
 ---
 title: "Descargar el informe"
-order: 8
-group: "Ayuda"
+order: 6
+group: "Carga mensual de padrones"
+parent: index
 ---
 
 # Descargar el informe

@@ -66,3 +66,40 @@
   background: var(--accent-cyan-glow);
   font-weight: 600;
 }
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.summary {
+  display: flex;
+  align-items: center;
+  list-style: none;
+  cursor: pointer;
+}
+
+.summary::-webkit-details-marker {
+  display: none;
+}
+
+.summary::after {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-right: 12px;
+  border-right: 2px solid var(--text-dim);
+  border-bottom: 2px solid var(--text-dim);
+  transform: rotate(-45deg);
+  transition: transform 0.2s ease;
+}
+
+.section[open] > .summary::after {
+  transform: rotate(45deg);
+}
+
+.summary .item {
+  flex: 1;
+}

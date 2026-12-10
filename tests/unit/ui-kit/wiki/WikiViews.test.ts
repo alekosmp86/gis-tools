@@ -40,6 +40,16 @@ describe("WikiSidebar", () => {
     expect(render(null)).not.toContain("aria-current");
   });
 
+  it("should nest sub-pages in a section that is open only while one of its pages is current", () => {
+    const pages = [{ slug: "padre", title: "Padre" }, { slug: "hija", title: "Hija", parent: "padre" }, { slug: "otra", title: "Otra" }];
+    const renderPages = (currentPageSlug: string) =>
+      html(React.createElement(WikiSidebar, { toolSlug: "t", toolTitle: "Tool", pages, currentPageSlug }));
+
+    expect(renderPages("hija")).toContain("<details");
+    expect(renderPages("hija")).toMatch(/<details[^>]* open/);
+    expect(renderPages("otra")).not.toMatch(/<details[^>]* open/);
+  });
+
   it("should render no items for an empty page list", () => {
     const out = html(
       React.createElement(WikiSidebar, { toolSlug: "t", toolTitle: "Tool", pages: [], currentPageSlug: null }),

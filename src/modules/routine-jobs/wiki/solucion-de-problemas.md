@@ -1,7 +1,8 @@
 ---
 title: "Solución de problemas"
-order: 9
-group: "Ayuda"
+order: 7
+group: "Carga mensual de padrones"
+parent: index
 ---
 
 # Solución de problemas

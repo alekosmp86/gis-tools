@@ -2,7 +2,6 @@
 title: "Carga Plan FTTH (KML)"
 order: 10
 group: "Otros trabajos"
-parent: index
 ---
 
 # Carga Plan FTTH (KML)

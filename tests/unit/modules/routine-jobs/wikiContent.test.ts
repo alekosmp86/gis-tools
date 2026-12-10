@@ -13,10 +13,10 @@ const EXPECTED_PAGES = [
   "cargar-localidades",
   "unidad-territorial",
   "actualizar-padron",
-  "centros-anep",
-  "ejes-calles",
   "descargar-informe",
   "solucion-de-problemas",
+  "centros-anep",
+  "ejes-calles",
   "plan-ftth",
 ];
 const TOPIC_PAGES = EXPECTED_PAGES.slice(1);

@@ -23,32 +23,68 @@ const groupStartsAt = (pages: ReadonlyArray<WikiSidebarItem>, index: number): bo
   return group !== null && group !== (pages[index - 1]?.group ?? null);
 };
 
-const itemClassOf = (page: WikiSidebarItem, isCurrent: boolean): string =>
-  [styles.item, page.parent ? styles.child : "", isCurrent ? styles.active : ""].filter(Boolean).join(" ");
+const itemClassOf = (isChild: boolean, isCurrent: boolean): string =>
+  [styles.item, isChild ? styles.child : "", isCurrent ? styles.active : ""].filter(Boolean).join(" ");
 
-/** Pages of one tool, in the order given, grouped under section headings, with sub-pages indented and the current one highlighted. */
-export const WikiSidebar: React.FC<WikiSidebarProps> = ({ toolSlug, toolTitle, pages, currentPageSlug }) => (
-  <nav aria-label={`Páginas de ${toolTitle}`} className={`glass-panel ${styles.sidebar}`}>
-    <div className={styles.heading}>{toolTitle}</div>
-    <ul className={styles.list}>
-      {pages.map((page, index) => (
-        <React.Fragment key={page.slug}>
-          {groupStartsAt(pages, index) && (
-            <li role="presentation" className={styles.group}>
-              {page.group}
-            </li>
-          )}
-          <li>
-            <Link
-              href={`/wiki/${toolSlug}/${page.slug}`}
-              aria-current={page.slug === currentPageSlug ? "page" : undefined}
-              className={itemClassOf(page, page.slug === currentPageSlug)}
-            >
-              {page.title}
-            </Link>
-          </li>
-        </React.Fragment>
-      ))}
-    </ul>
-  </nav>
-);
+interface PageLinkProps {
+  toolSlug: string;
+  page: WikiSidebarItem;
+  currentPageSlug: string | null;
+}
+
+const PageLink: React.FC<PageLinkProps> = ({ toolSlug, page, currentPageSlug }) => {
+  const isCurrent = page.slug === currentPageSlug;
+  return (
+    <Link
+      href={`/wiki/${toolSlug}/${page.slug}`}
+      aria-current={isCurrent ? "page" : undefined}
+      className={itemClassOf(Boolean(page.parent), isCurrent)}
+    >
+      {page.title}
+    </Link>
+  );
+};
+
+/** Pages of one tool, in the order given, grouped under section headings. A page with sub-pages is a collapsible section that opens while it or one of its sub-pages is the current page. */
+export const WikiSidebar: React.FC<WikiSidebarProps> = ({ toolSlug, toolTitle, pages, currentPageSlug }) => {
+  const topLevel = pages.filter((page) => !page.parent);
+  const childrenOf = (slug: string) => pages.filter((page) => page.parent === slug);
+  return (
+    <nav aria-label={`Páginas de ${toolTitle}`} className={`glass-panel ${styles.sidebar}`}>
+      <div className={styles.heading}>{toolTitle}</div>
+      <ul className={styles.list}>
+        {topLevel.map((page, index) => {
+          const children = childrenOf(page.slug);
+          const isOpen = page.slug === currentPageSlug || children.some((child) => child.slug === currentPageSlug);
+          return (
+            <React.Fragment key={page.slug}>
+              {groupStartsAt(topLevel, index) && (
+                <li role="presentation" className={styles.group}>
+                  {page.group}
+                </li>
+              )}
+              <li>
+                {children.length === 0 ? (
+                  <PageLink toolSlug={toolSlug} page={page} currentPageSlug={currentPageSlug} />
+                ) : (
+                  <details className={styles.section} open={isOpen}>
+                    <summary className={styles.summary}>
+                      <PageLink toolSlug={toolSlug} page={page} currentPageSlug={currentPageSlug} />
+                    </summary>
+                    <ul className={styles.list}>
+                      {children.map((child) => (
+                        <li key={child.slug}>
+                          <PageLink toolSlug={toolSlug} page={child} currentPageSlug={currentPageSlug} />
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
+              </li>
+            </React.Fragment>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+};
