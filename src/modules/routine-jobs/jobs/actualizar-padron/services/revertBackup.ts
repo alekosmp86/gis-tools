@@ -20,7 +20,7 @@ import {
   type RevertLine,
   type RevertScriptPlan,
 } from "./revertScript";
-import { ensureRevertBackupDirectory, registerRevertBackup, revertBackupDirectory } from "./revertBackupStore";
+import { ensureDownloadDirectory, registerDownload, downloadDirectory } from "../../shared/downloadStore";
 
 export interface RevertBackupRequest {
   target: WritableTargetLayout;
@@ -74,7 +74,7 @@ export async function writeRevertBackup(
   now: Date = new Date()
 ): Promise<ActualizarPadronBackup> {
   const fileName = revertFileName(request.target, now);
-  const filePath = path.join(revertBackupDirectory(), fileName);
+  const filePath = path.join(downloadDirectory(), fileName);
   try {
     return await writeAndRegister(session, request, { fileName, filePath, generatedAt: now.toISOString() });
   } catch (error: unknown) {
@@ -88,7 +88,7 @@ async function writeAndRegister(
   request: RevertBackupRequest,
   file: RevertFile
 ): Promise<ActualizarPadronBackup> {
-  await ensureRevertBackupDirectory();
+  await ensureDownloadDirectory();
   await session.query(buildRevertIndexSql());
   const counts = await readRevertCounts(session);
   const plan: RevertScriptPlan = {
@@ -101,7 +101,7 @@ async function writeAndRegister(
   await writeGzipFile(revertScriptLines(session, plan), tally, file.filePath);
   const bytes = await syncedSize(file.filePath);
   assertRevertTally(tally, counts, request.expected);
-  const token = await registerRevertBackup({ filePath: file.filePath, fileName: file.fileName, bytes });
+  const token = await registerDownload({ filePath: file.filePath, fileName: file.fileName, bytes });
   return { token, fileName: file.fileName, bytes, counts: summaryOf(counts) };
 }
 

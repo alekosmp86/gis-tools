@@ -38,6 +38,7 @@ const CENTROS_ANEP_START_ROUTE = `${BASE_ROUTE}/centros-anep/start`;
 const CENTROS_ANEP_STATUS_ROUTE = `${BASE_ROUTE}/centros-anep/status`;
 const PLAN_FTTH_START_ROUTE = `${BASE_ROUTE}/plan-ftth/start`;
 const PLAN_FTTH_STATUS_ROUTE = `${BASE_ROUTE}/plan-ftth/status`;
+const PLAN_FTTH_KML_ROUTE = `${BASE_ROUTE}/plan-ftth/kml`;
 const ACTUALIZAR_BACKUP_ROUTE = `${BASE_ROUTE}/actualizar-padron/backup`;
 const ACTUALIZAR_PENDING_CSV_ROUTE = `${BASE_ROUTE}/actualizar-padron/pending-csv`;
 const ACTUALIZAR_GEOMETRIES_ROUTE = `${BASE_ROUTE}/actualizar-padron/geometries`;
@@ -80,6 +81,7 @@ export interface RoutineJobsClient {
   startPlanFtth(request: PlanFtthStartRequest): Promise<StartResult>;
   readPlanFtthStatus(jobId: string): Promise<PlanFtthJobStatusView>;
   fetchActualizarBackup(token: string): Promise<Blob>;
+  fetchPlanFtthKml(token: string): Promise<Blob>;
   fetchPendingGeometryCsv(planId: string): Promise<Blob>;
   fetchGeometryMap(request: GeometryMapRequest): Promise<GeometryMapFeature[]>;
 }
@@ -242,6 +244,11 @@ export function createRoutineJobsClient(deps: RoutineJobsClientDeps = {}): Routi
 
     async fetchActualizarBackup(token) {
       const url = `${ACTUALIZAR_BACKUP_ROUTE}?token=${encodeURIComponent(token)}`;
+      return readFileBlob(await send(fetchImpl, url));
+    },
+
+    async fetchPlanFtthKml(token) {
+      const url = `${PLAN_FTTH_KML_ROUTE}?token=${encodeURIComponent(token)}`;
       return readFileBlob(await send(fetchImpl, url));
     },
 

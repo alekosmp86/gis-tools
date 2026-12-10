@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { discardRevertBackup, getRevertBackup } from "@/modules/routine-jobs/jobs/actualizar-padron/services/revertBackupStore";
+import { discardDownload, getDownload } from "@/modules/routine-jobs/jobs/shared/downloadStore";
 import { createStepTimer } from "@/modules/routine-jobs/jobs/cargar-padrones/services/runSteps";
 import { runEjesPersistTransaction, type EjesPersistOutcome } from "@/modules/routine-jobs/jobs/ejes-ide/services/writeEjesSteps";
 import {
@@ -502,7 +502,7 @@ describe("ejes load rules on PGlite (EJL-12, EJL-14, EJL-17, EJL-18, EJL-19, EJL
       const token = outcome.load.backup?.token ?? "";
 
       expect(outcome.outcomeUnknown).toBe(true);
-      expect(getRevertBackup(token)).toBeDefined();
+      expect(getDownload(token)).toBeDefined();
       expect(await backupFiles()).toHaveLength(1);
     });
 
@@ -512,9 +512,9 @@ describe("ejes load rules on PGlite (EJL-12, EJL-14, EJL-17, EJL-18, EJL-19, EJL
       const token = outcome.load.backup?.token ?? "";
       expect(await backupFiles()).toHaveLength(1);
 
-      await discardRevertBackup(token);
+      await discardDownload(token);
 
-      expect(getRevertBackup(token)).toBeUndefined();
+      expect(getDownload(token)).toBeUndefined();
       expect(await backupFiles()).toEqual([]);
     });
   });

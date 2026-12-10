@@ -50,6 +50,11 @@ export const PLAN_FTTH_UNKNOWN_BANNER =
   "No se pudo confirmar el COMMIT: verifique la tabla del plan FTTH antes de reintentar.";
 export const PLAN_FTTH_PLACEMARKS_TITLE = "Placemarks del KML";
 export const PLAN_FTTH_BLOCKERS_TITLE = "Bloqueos para la carga";
+export const PLAN_FTTH_KML_TITLE = "Exportación KML";
+export const PLAN_FTTH_KML_HINT =
+  "Archivo con las filas de este año cargadas en la tabla, en WGS 84. Se guarda 7 días en el servidor; si el servidor se reinicia, el enlace deja de funcionar, así que descárguelo antes.";
+export const PLAN_FTTH_KML_BUTTON_LABEL = "Descargar KML";
+export const PLAN_FTTH_KML_DOWNLOAD_FAILED_MESSAGE = "No se pudo descargar el KML. Intente de nuevo con el botón Descargar KML.";
 export const PLAN_FTTH_BACKUP_INSTRUCTIONS = [
   "Para revertir, descomprima el .gz y ejecute el .sql completo contra la base, con psql o con pgAdmin / cualquier cliente SQL. Vacía la tabla y vuelve a insertar las filas que tenía antes de esta carga.",
   "El servidor guarda una copia temporal durante 7 días.",

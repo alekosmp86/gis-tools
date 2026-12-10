@@ -21,5 +21,6 @@ export function plannedPlanFtthStepLabels({ dryRun }: { dryRun: boolean }): stri
     PLAN_FTTH_STEP.INSERT,
     PLAN_FTTH_STEP.ANALYZE,
     PLAN_FTTH_STEP.COMMIT,
+    PLAN_FTTH_STEP.EXPORT,
   ];
 }

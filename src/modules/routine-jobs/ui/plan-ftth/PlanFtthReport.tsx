@@ -14,6 +14,7 @@ import {
 } from "../shared/ReportParts";
 import { RevertBackupSection } from "../shared/RevertBackupSection";
 import sharedStyles from "../shared/ReportShared.module.css";
+import { PlanFtthKmlSection } from "./PlanFtthKmlSection";
 import { buildPlanFtthReportView, type PlanFtthPlacemarkRow } from "./planFtthReportView";
 import { PLAN_FTTH_BACKUP_INSTRUCTIONS, PLAN_FTTH_BLOCKERS_TITLE, PLAN_FTTH_PLACEMARKS_TITLE } from "./planFtthTexts";
 
@@ -47,6 +48,7 @@ export const PlanFtthReport: React.FC<PlanFtthReportProps> = ({ result }) => {
           instructions={PLAN_FTTH_BACKUP_INSTRUCTIONS}
         />
       )}
+      {view.kmlExport !== null && <PlanFtthKmlSection kmlExport={view.kmlExport} />}
       <TimingsSection timings={view.timings} totalSeconds={view.totalSeconds} />
     </div>
   );

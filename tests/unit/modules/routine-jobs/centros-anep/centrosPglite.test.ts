@@ -10,7 +10,7 @@ import { toCentrosFinalCounts, toCentrosStagingReport } from "@/modules/routine-
 import { writeCentrosRevertBackup } from "@/modules/routine-jobs/jobs/centros-anep/services/revertBackup";
 import { runCentrosAnep } from "@/modules/routine-jobs/jobs/centros-anep/services/runCentrosAnep";
 import { assertInsertedMatches, runCentrosTransaction } from "@/modules/routine-jobs/jobs/centros-anep/services/centrosSteps";
-import { getRevertBackup } from "@/modules/routine-jobs/jobs/actualizar-padron/services/revertBackupStore";
+import { getDownload } from "@/modules/routine-jobs/jobs/shared/downloadStore";
 import { createStepTimer } from "@/modules/routine-jobs/jobs/cargar-padrones/services/runSteps";
 import type { RunDeps, RunSession } from "@/modules/routine-jobs/jobs/cargar-padrones/types";
 import type { CentrosParams, CentrosResolved } from "@/modules/routine-jobs/jobs/centros-anep/types";
@@ -441,7 +441,7 @@ describe("centros-anep SQL on PGlite (CA-8, CA-9, CA-11, CA-12, CA-13, CA-18)", 
       expect(backup.fileName).toMatch(/^centros-anep-revert-carto-ine_centros_anep-\d{8}-\d{6}\.sql\.gz$/);
       expect(backup.rows).toBe(2);
       expect(backup.bytes).toBe((await stat(filePath)).size);
-      expect(getRevertBackup(backup.token)).toMatchObject({ filePath, fileName: backup.fileName });
+      expect(getDownload(backup.token)).toMatchObject({ filePath, fileName: backup.fileName });
       expect(text.startsWith("SET client_encoding = 'UTF8';\n")).toBe(true);
       expect(text).toContain("OVERRIDING SYSTEM VALUE VALUES");
       expect(text).toContain("BEGIN;");

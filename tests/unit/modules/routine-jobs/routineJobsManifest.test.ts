@@ -27,6 +27,7 @@ const EXPECTED_ENDPOINTS = [
   "GET centros-anep/status",
   "POST plan-ftth/start",
   "GET plan-ftth/status",
+  "GET plan-ftth/kml",
   "POST cargar-padrones/start",
   "POST catalog/columns",
   "POST catalog/tables",

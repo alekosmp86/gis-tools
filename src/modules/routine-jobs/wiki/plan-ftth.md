@@ -61,4 +61,10 @@ Los edificios que empiezan con **RGN** se cargan con el prefijo **RNG**, y el no
 
 Conviene hacer siempre el análisis antes de la carga real. Si el informe trae bloqueos, la carga real se detiene antes de escribir.
 
+## Descargar KML
+
+Después de una **carga real**, el informe ofrece el botón **Descargar KML**. El archivo se llama `Plan_FTTH_<año>.kml` (por ejemplo `Plan_FTTH_2026.kml`), está en WGS 84 y contiene solo las filas del año del plan. Cada placemark tiene como nombre el `conca` y como descripción el `fuente_geom`, si no está vacío.
+
+El **análisis sin cargar** no ofrece KML. El archivo se guarda en el servidor durante **7 días**. Si el servidor se reinicia, el enlace de descarga deja de funcionar: descárguelo antes.
+
 Si algo falla, vea [Solución de problemas](solucion-de-problemas.md).

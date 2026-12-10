@@ -5,7 +5,7 @@ import path from "node:path";
 import { gunzipSync } from "node:zlib";
 import { PGlite } from "@electric-sql/pglite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getRevertBackup } from "@/modules/routine-jobs/jobs/actualizar-padron/services/revertBackupStore";
+import { getDownload } from "@/modules/routine-jobs/jobs/shared/downloadStore";
 import { createStepTimer } from "@/modules/routine-jobs/jobs/cargar-padrones/services/runSteps";
 import { NO_ACCEPTED } from "@/modules/routine-jobs/jobs/ejes-ide/domain/loadMapping";
 import type { EjesAcceptedRename } from "@/modules/routine-jobs/jobs/ejes-ide/types";
@@ -814,7 +814,7 @@ describe("ejes load slice 1 on PGlite (EJL-1 to EJL-14)", () => {
     };
 
     const readBackup = async (outcome: EjesPersistOutcome): Promise<string> => {
-      const entry = getRevertBackup(outcome.load.backup?.token ?? "");
+      const entry = getDownload(outcome.load.backup?.token ?? "");
       expect(entry).toBeDefined();
       return gunzipSync(await readFile(entry?.filePath ?? "")).toString("utf8");
     };
@@ -826,7 +826,7 @@ describe("ejes load slice 1 on PGlite (EJL-1 to EJL-14)", () => {
 
       const backup = outcome.load.backup;
       expect(backup?.fileName).toMatch(/^ejes-ide-revert-carto-road_section-\d{8}-\d{6}-\d{3}\.sql\.gz$/);
-      const entry = getRevertBackup(backup?.token ?? "");
+      const entry = getDownload(backup?.token ?? "");
       expect(entry?.bytes).toBe(backup?.bytes);
       expect((await stat(entry?.filePath ?? "")).size).toBe(backup?.bytes);
       expect(backup?.counts).toEqual({ updated: 1, inserted: 1, ways: 1, masters: 1, pointsMoved: 2, deleted: 0 });

@@ -43,7 +43,7 @@ export interface SequenceRepairTarget {
 
 const errorMessageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
-const scrubSecret = (message: string, secret: string | undefined): string =>
+export const scrubSecret = (message: string, secret: string | undefined): string =>
   secret ? message.split(secret).join(REDACTED) : message;
 
 async function rollbackQuietly(session: RunSession): Promise<boolean> {

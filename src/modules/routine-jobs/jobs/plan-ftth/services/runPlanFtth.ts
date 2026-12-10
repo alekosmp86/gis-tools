@@ -1,19 +1,23 @@
 import { createStepTimer, type StepTimer } from "../../cargar-padrones/services/runSteps";
 import type { RunDeps, RunProgress, RunSession } from "../../cargar-padrones/types";
 import { assertConfirmedOrDryRun, throwIfIssues } from "../../shared/preflightAsserts";
-import { runTransaction, withRunSession, type TransactionMessages } from "../../shared/transaction";
+import { runTransaction, scrubSecret, withRunSession, type TransactionMessages } from "../../shared/transaction";
 import type { TableLayout } from "../../actualizar-padron/domain/layouts";
 import { PLAN_FTTH_CONFIRM_REQUIRED_MESSAGE, PLAN_FTTH_STEP } from "../constants";
 import { readKmlPlacemarks } from "../domain/kmlReader";
 import { buildPlanFtthLoad, type PlanFtthLoad } from "../domain/placemarkRows";
 import { plannedPlanFtthStepLabels } from "../domain/plannedSteps";
 import { planFtthLabelOf, planFtthTableLayout } from "../domain/tableSql";
-import type { PlanFtthParams, PlanFtthResult } from "../types";
+import type { PlanFtthKmlExport, PlanFtthParams, PlanFtthResult } from "../types";
+import { writePlanFtthExport } from "./planFtthExport";
 import { invalidGeometryIssuesOf, writePlanFtth, type PlanFtthWriteOutcome } from "./planFtthSteps";
 import { planFtthPreflightIssues, readTableState, type PlanFtthTableState } from "./preflight";
 
 const COMMIT_UNKNOWN_WARNING =
   "No se pudo confirmar el COMMIT: verifique la tabla del plan FTTH antes de reintentar.";
+
+const KML_FAILED_WARNING = "La carga quedó confirmada, pero no se pudo generar el KML.";
+const KML_UNKNOWN_REASON = "error desconocido";
 
 const PLAN_FTTH_TRANSACTION: TransactionMessages = {
   jobLabel: "carga del plan FTTH",
@@ -94,6 +98,7 @@ function buildResult(
   load: PlanFtthLoad,
   prepared: Prepared,
   write: WriteRun | undefined,
+  kml: KmlOutcome | undefined,
   stepTimings: PlanFtthResult["stepTimings"]
 ): PlanFtthResult {
   return {
@@ -107,11 +112,45 @@ function buildResult(
     rowsBefore: prepared.state.rows,
     inserted: write?.inserted ?? 0,
     placemarks: load.rows.map((row) => ({ conca: row.conca, description: row.fuente_geom })),
-    warnings: [...load.warnings, ...(write?.commitError === undefined ? [] : [COMMIT_UNKNOWN_WARNING])],
+    warnings: [
+      ...load.warnings,
+      ...(write?.commitError === undefined ? [] : [COMMIT_UNKNOWN_WARNING]),
+      ...(kml?.failure === undefined ? [] : [`${KML_FAILED_WARNING} Motivo: ${kml.failure}`]),
+    ],
     blockers: prepared.blockers,
     ...(write?.backup === undefined ? {} : { backup: write.backup }),
+    ...(kml?.kmlExport === undefined ? {} : { kmlExport: kml.kmlExport }),
     stepTimings,
   };
+}
+
+function isCommitted(params: PlanFtthParams, write: WriteRun): boolean {
+  return !params.dryRun && write.targetModified && !write.outcomeUnknown;
+}
+
+interface KmlOutcome {
+  kmlExport?: PlanFtthKmlExport;
+  failure?: string;
+}
+
+async function exportAfterCommit(
+  session: RunSession,
+  target: TableLayout,
+  params: PlanFtthParams,
+  timer: StepTimer
+): Promise<KmlOutcome> {
+  return timer.run(PLAN_FTTH_STEP.EXPORT, async (): Promise<KmlOutcome> => {
+    try {
+      return { kmlExport: await writePlanFtthExport(session, target, params.year) };
+    } catch (error: unknown) {
+      const reason = scrubSecret(
+        error instanceof Error && error.message !== "" ? error.message : KML_UNKNOWN_REASON,
+        params.config.password
+      );
+      console.error("No se pudo generar el KML del plan FTTH:", reason);
+      return { failure: reason };
+    }
+  });
 }
 
 async function runOnSession(
@@ -127,7 +166,8 @@ async function runOnSession(
   if (!params.dryRun) throwIfIssues(prepared.blockers);
   const write =
     prepared.blockers.length === 0 ? await writeRun(session, params, target, load, prepared.state, timer) : undefined;
-  return buildResult(params, load, prepared, write, timer.timings);
+  const kml = write !== undefined && isCommitted(params, write) ? await exportAfterCommit(session, target, params, timer) : undefined;
+  return buildResult(params, load, prepared, write, kml, timer.timings);
 }
 
 export async function runPlanFtth(

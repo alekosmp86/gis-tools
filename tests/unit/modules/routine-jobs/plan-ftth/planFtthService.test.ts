@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
@@ -6,7 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runPlanFtth } from "@/modules/routine-jobs/jobs/plan-ftth/services/runPlanFtth";
 import type { RunDeps, RunSession } from "@/modules/routine-jobs/jobs/cargar-padrones/types";
 import type { PlanFtthParams } from "@/modules/routine-jobs/jobs/plan-ftth/types";
-import { PLAN_FTTH_SRID } from "@/modules/routine-jobs/jobs/plan-ftth/constants";
+import { PLAN_FTTH_SRID, PLAN_FTTH_STEP } from "@/modules/routine-jobs/jobs/plan-ftth/constants";
+import { readKmlPlacemarks } from "@/modules/routine-jobs/jobs/plan-ftth/domain/kmlReader";
+import { getDownload } from "@/modules/routine-jobs/jobs/shared/downloadStore";
 import { kmlOf, placemarkOf, POINT } from "./planFtthFixtures";
 
 type Row = Record<string, unknown>;
@@ -22,6 +24,9 @@ const PASSWORD = "PlanFtth-pw!5";
 const TABLE = "public.planftth2026";
 const HOOK_TIMEOUT_MS = 60_000;
 
+const RING_KML =
+  "<Polygon><outerBoundaryIs><LinearRing><coordinates>-56.1,-34.9 -56,-34.9 -56,-34.8 -56.1,-34.9</coordinates></LinearRing></outerBoundaryIs></Polygon>";
+
 /* PostGIS is not needed: geometry is a text domain and the spatial functions the plan SQL calls are identity stubs. */
 const POSTGIS_STUBS_SQL = `
   CREATE DOMAIN geometry AS text;
@@ -30,6 +35,7 @@ const POSTGIS_STUBS_SQL = `
   CREATE FUNCTION ST_Transform(geometry, integer) RETURNS geometry AS $$ SELECT $1 $$ LANGUAGE sql;
   CREATE FUNCTION ST_IsValid(geometry) RETURNS boolean AS $$ SELECT true $$ LANGUAGE sql;
   CREATE FUNCTION ST_IsValidReason(geometry) RETURNS text AS $$ SELECT 'Valid Geometry' $$ LANGUAGE sql;
+  CREATE FUNCTION ST_AsKML(geometry) RETURNS text AS $$ SELECT '${RING_KML}' $$ LANGUAGE sql;
 `;
 
 const TABLE_SQL = `
@@ -106,11 +112,13 @@ describe("plan-ftth run service on PGlite", () => {
     expect(result.rowsBefore).toBe(2);
     expect(result.inserted).toBe(2);
     expect(result.blockers).toEqual([]);
+    expect(result.kmlExport).toBeUndefined();
+    expect(result.stepTimings.map((timing) => timing.label)).not.toContain(PLAN_FTTH_STEP.EXPORT);
     expect(log).toContain("ROLLBACK");
     expect(await concasOf(database)).toEqual([...OLD_CONCAS].sort());
   }, HOOK_TIMEOUT_MS);
 
-  it("should replace the table rows and write a revert backup on a real run", async () => {
+  it("should replace the table rows, write a revert backup and return the KML export on a real run", async () => {
     const log: string[] = [];
 
     const result = await runPlanFtth(paramsOf(), depsOn(log));
@@ -118,8 +126,27 @@ describe("plan-ftth run service on PGlite", () => {
     expect(result.targetModified).toBe(true);
     expect(result.inserted).toBe(2);
     expect(result.backup?.rows).toBe(2);
+    expect(result.kmlExport).toMatchObject({ fileName: "Plan_FTTH_2026.kml", placemarks: 2 });
+    const kmlPath = getDownload(result.kmlExport?.token ?? "")?.filePath ?? "";
+    expect(readKmlPlacemarks(await readFile(kmlPath, "utf8")).map((placemark) => placemark.name)).toEqual(NEW_CONCAS);
+    expect(result.stepTimings.map((timing) => timing.label)).toContain(PLAN_FTTH_STEP.EXPORT);
     expect(log).toContain("COMMIT");
     expect(await concasOf(database)).toEqual([...NEW_CONCAS].sort());
+  }, HOOK_TIMEOUT_MS);
+
+  it("should keep the load committed and warn when the KML export fails after the commit", async () => {
+    const log: string[] = [];
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    await database.exec("CREATE OR REPLACE FUNCTION ST_AsKML(geometry) RETURNS text AS $$ SELECT (1/0)::text $$ LANGUAGE sql");
+
+    const result = await runPlanFtth(paramsOf(), depsOn(log));
+
+    expect(result.targetModified).toBe(true);
+    expect(result.kmlExport).toBeUndefined();
+    expect(result.warnings).toContainEqual(expect.stringContaining("no se pudo generar el KML"));
+    expect(log).toContain("COMMIT");
+    expect(await concasOf(database)).toEqual([...NEW_CONCAS].sort());
+    errorSpy.mockRestore();
   }, HOOK_TIMEOUT_MS);
 
   it("should reject a Point placemark and write nothing to the table", async () => {

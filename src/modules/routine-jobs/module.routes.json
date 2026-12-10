@@ -21,7 +21,8 @@
     { "path": "centros-anep/start", "method": "POST", "runtime": "nodejs", "dynamic": "force-dynamic" },
     { "path": "centros-anep/status", "method": "GET", "runtime": "nodejs", "dynamic": "force-dynamic" },
     { "path": "plan-ftth/start", "method": "POST", "runtime": "nodejs", "dynamic": "force-dynamic" },
-    { "path": "plan-ftth/status", "method": "GET", "runtime": "nodejs", "dynamic": "force-dynamic" }
+    { "path": "plan-ftth/status", "method": "GET", "runtime": "nodejs", "dynamic": "force-dynamic" },
+    { "path": "plan-ftth/kml", "method": "GET", "runtime": "nodejs", "dynamic": "force-dynamic" }
   ],
   "pages": [
     { "path": "", "title": "Trabajos de rutina" }

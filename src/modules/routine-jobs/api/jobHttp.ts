@@ -34,8 +34,8 @@ const messageOf = (error: unknown): string => (error instanceof Error ? error.me
 
 export const scrubText = (text: string, secret: string): string => (secret ? text.split(secret).join(REDACTION) : text);
 
-/** Server-generated ids are hex: a password that is a substring of one would corrupt the id the client sends back. */
-const SCRUB_EXEMPT_KEYS: ReadonlySet<string> = new Set(["planId"]);
+/** Server-generated ids and download tokens are hex: a password that is a substring of one would corrupt what the client sends back. */
+const SCRUB_EXEMPT_KEYS: ReadonlySet<string> = new Set(["planId", "token"]);
 
 function scrubDeep<T>(value: T, secret: string): T {
   if (!secret) return value;

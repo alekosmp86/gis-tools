@@ -10,11 +10,11 @@ import {
   writeGzipText,
 } from "../../actualizar-padron/services/revertBackup";
 import {
-  discardRevertBackup,
-  ensureRevertBackupDirectory,
-  registerRevertBackup,
-  revertBackupDirectory,
-} from "../../actualizar-padron/services/revertBackupStore";
+  discardDownload,
+  ensureDownloadDirectory,
+  registerDownload,
+  downloadDirectory,
+} from "../../shared/downloadStore";
 import type { RunSession } from "../../cargar-padrones/types";
 import { numberOf } from "../../shared/rowMapping";
 import { REVERT_PAGE_SIZE } from "../constants";
@@ -28,7 +28,7 @@ import {
 } from "../domain/revertSql";
 import type { EjesBackup, EjesLoadCounts, EjesTableRef } from "../types";
 
-export const discardEjesRevertBackup = (backup: EjesBackup): Promise<void> => discardRevertBackup(backup.token);
+export const discardEjesRevertBackup = (backup: EjesBackup): Promise<void> => discardDownload(backup.token);
 
 type LineTally = Record<string, number>;
 
@@ -83,13 +83,13 @@ async function writeAndRegister(
   counts: EjesLoadCounts,
   file: { fileName: string; filePath: string }
 ): Promise<EjesBackup> {
-  await ensureRevertBackupDirectory();
+  await ensureDownloadDirectory();
   const expected = await expectedLines(session);
   const tally: LineTally = {};
   await writeGzipText(revertChunks(session, tally), file.filePath);
   const bytes = await syncedSize(file.filePath);
   assertTally(tally, expected);
-  const token = await registerRevertBackup({ filePath: file.filePath, fileName: file.fileName, bytes });
+  const token = await registerDownload({ filePath: file.filePath, fileName: file.fileName, bytes });
   return {
     token,
     fileName: file.fileName,
@@ -113,7 +113,7 @@ export async function writeEjesRevertBackup(
   now: Date = new Date()
 ): Promise<EjesBackup> {
   const fileName = revertFileName(roadSection, now);
-  const filePath = path.join(revertBackupDirectory(), fileName);
+  const filePath = path.join(downloadDirectory(), fileName);
   try {
     return await writeAndRegister(session, counts, { fileName, filePath });
   } catch (error: unknown) {

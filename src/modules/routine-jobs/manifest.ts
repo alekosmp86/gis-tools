@@ -58,6 +58,7 @@ export const routineJobsModule: AppModuleManifest = {
     "GET centros-anep/status": centrosHandlers.readCentrosAnepStatus,
     "POST plan-ftth/start": planFtthHandlers.startPlanFtth,
     "GET plan-ftth/status": planFtthHandlers.readPlanFtthStatus,
+    "GET plan-ftth/kml": planFtthHandlers.downloadPlanFtthKml,
   }),
   pages: definePageContributions(routeDeclarations, {
     "": RoutineJobsDashboard,

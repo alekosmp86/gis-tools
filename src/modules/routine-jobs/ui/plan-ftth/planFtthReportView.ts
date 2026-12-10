@@ -1,4 +1,4 @@
-import type { PlanFtthResult } from "../../jobs/plan-ftth/types";
+import type { PlanFtthKmlExport, PlanFtthResult } from "../../jobs/plan-ftth/types";
 import type { TableRevertBackup } from "../../jobs/shared/revertBackup";
 import { textOrNoData } from "../shared/reportFormat";
 import type { ReportBannerView, ReportKpiView, TimingItemView } from "../shared/ReportParts";
@@ -19,6 +19,7 @@ export interface PlanFtthReportView {
   blockers: string[];
   warnings: string[];
   backup: TableRevertBackup | null;
+  kmlExport: PlanFtthKmlExport | null;
   timings: TimingItemView[];
   totalSeconds: number;
 }
@@ -59,6 +60,7 @@ export function buildPlanFtthReportView(result: PlanFtthResult): PlanFtthReportV
     blockers: result.blockers,
     warnings: result.warnings,
     backup: result.backup ?? null,
+    kmlExport: result.kmlExport ?? null,
     timings,
     totalSeconds,
   };

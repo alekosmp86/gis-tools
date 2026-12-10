@@ -6,7 +6,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DESTINATION_COLUMN } from "@/modules/routine-jobs/jobs/actualizar-padron/constants";
 import { buildCreateRevertTableSql, REVERT_TABLE_SQL } from "@/modules/routine-jobs/jobs/actualizar-padron/domain/revertCapture";
-import { getRevertBackup } from "@/modules/routine-jobs/jobs/actualizar-padron/services/revertBackupStore";
+import { getDownload } from "@/modules/routine-jobs/jobs/shared/downloadStore";
 import { writeRevertBackup } from "@/modules/routine-jobs/jobs/actualizar-padron/services/revertBackup";
 import type { RunSession } from "@/modules/routine-jobs/jobs/cargar-padrones/types";
 import type { WritableTargetLayout } from "@/modules/routine-jobs/jobs/shared/tableResolution";
@@ -88,7 +88,7 @@ describe("actualizar-padron revert backup writer on a real temp directory (AP-70
     expect(updateLines).toHaveLength(1);
     expect(deleteLines).toHaveLength(1);
     expect(backup.bytes).toBe((await stat(filePath)).size);
-    expect(getRevertBackup(backup.token)).toMatchObject({ filePath, fileName: backup.fileName, bytes: backup.bytes });
+    expect(getDownload(backup.token)).toMatchObject({ filePath, fileName: backup.fileName, bytes: backup.bytes });
 
     const mismatchNow = new Date(NOW.getTime() + ONE_SECOND_MS);
     await expect(

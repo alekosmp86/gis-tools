@@ -1,9 +1,40 @@
 import { describe, expect, it } from "vitest";
 import { readKmlPlacemarks } from "@/modules/routine-jobs/jobs/plan-ftth/domain/kmlReader";
+import { buildPlanFtthKml } from "@/modules/routine-jobs/jobs/plan-ftth/domain/kmlWriter";
 import { buildPlanFtthLoad } from "@/modules/routine-jobs/jobs/plan-ftth/domain/placemarkRows";
 import { kmlOf, placemarkOf, POINT } from "./planFtthFixtures";
 
 const loadOf = (kml: string) => buildPlanFtthLoad(readKmlPlacemarks(kml), "2026");
+
+const RING_KML =
+  "<Polygon><outerBoundaryIs><LinearRing><coordinates>-56.1,-34.9 -56,-34.9 -56,-34.8 -56.1,-34.9</coordinates></LinearRing></outerBoundaryIs></Polygon>";
+
+describe("plan-ftth KML writer", () => {
+  it("should escape XML in name and description and read the placemark back with readKmlPlacemarks", () => {
+    const kml = buildPlanFtthKml("Plan & <FTTH>", [
+      { conca: 'EDF1|C01|"ZONA"', fuente_geom: "PLANO <A> & 'B'", kml: RING_KML },
+    ]);
+
+    expect(kml).toContain("<name>Plan &amp; &lt;FTTH&gt;</name>");
+    expect(readKmlPlacemarks(kml)).toEqual([
+      {
+        name: 'EDF1|C01|"ZONA"',
+        description: "PLANO <A> & 'B'",
+        geometry: { kind: "polygon", rings: ["-56.1,-34.9 -56,-34.9 -56,-34.8 -56.1,-34.9"] },
+      },
+    ]);
+  });
+
+  it("should omit the description element when fuente_geom is null or empty", () => {
+    const kml = buildPlanFtthKml("Plan FTTH 2026", [
+      { conca: "EDF1|C01|ZONA-1", fuente_geom: null, kml: POINT },
+      { conca: "EDF2|C02|ZONA-2", fuente_geom: "", kml: POINT },
+    ]);
+
+    expect(kml).not.toContain("<description>");
+    expect(readKmlPlacemarks(kml).map((placemark) => placemark.description)).toEqual([null, null]);
+  });
+});
 
 describe("plan-ftth KML reader and row mapping", () => {
   it("should map a polygon placemark to a plan row with its name split into edificio, cable and cd_zona", () => {

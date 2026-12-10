@@ -10,10 +10,10 @@ import {
   writeGzipText,
 } from "../actualizar-padron/services/revertBackup";
 import {
-  ensureRevertBackupDirectory,
-  registerRevertBackup,
-  revertBackupDirectory,
-} from "../actualizar-padron/services/revertBackupStore";
+  ensureDownloadDirectory,
+  registerDownload,
+  downloadDirectory,
+} from "./downloadStore";
 import type { RunSession } from "../cargar-padrones/types";
 import {
   buildRevertHeadSql,
@@ -65,14 +65,14 @@ async function writeAndRegister(
   expectedRows: number,
   file: { fileName: string; filePath: string }
 ): Promise<TableRevertBackup> {
-  await ensureRevertBackupDirectory();
+  await ensureDownloadDirectory();
   const tally: RowTally = { rows: 0 };
   await writeGzipText(revertChunks(session, target, tally), file.filePath);
   const bytes = await syncedSize(file.filePath);
   if (tally.rows !== expectedRows) {
     throw new Error(`el respaldo tiene ${tally.rows} filas y la tabla final ${expectedRows}`);
   }
-  const token = await registerRevertBackup({ filePath: file.filePath, fileName: file.fileName, bytes });
+  const token = await registerDownload({ filePath: file.filePath, fileName: file.fileName, bytes });
   return { token, fileName: file.fileName, bytes, rows: tally.rows };
 }
 
@@ -85,7 +85,7 @@ export async function writeTableRevertBackup(
   now: Date = new Date()
 ): Promise<TableRevertBackup> {
   const fileName = revertFileName(label, target, now);
-  const filePath = path.join(revertBackupDirectory(), fileName);
+  const filePath = path.join(downloadDirectory(), fileName);
   try {
     return await writeAndRegister(session, target, expectedRows, { fileName, filePath });
   } catch (error: unknown) {

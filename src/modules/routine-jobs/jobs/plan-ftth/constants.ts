@@ -47,6 +47,7 @@ export const PLAN_FTTH_STEP = {
   DELETE: "Vaciar la tabla",
   INSERT: "Insertar los placemarks",
   ANALYZE: "Actualizar estadísticas (ANALYZE)",
+  EXPORT: "Generar el KML",
   COMMIT: "Confirmar cambios",
   ROLLBACK: "Deshacer los cambios del análisis",
 } as const;

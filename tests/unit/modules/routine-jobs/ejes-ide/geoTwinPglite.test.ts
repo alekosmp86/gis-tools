@@ -4,7 +4,7 @@ import path from "node:path";
 import { gunzipSync } from "node:zlib";
 import { PGlite } from "@electric-sql/pglite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getRevertBackup } from "@/modules/routine-jobs/jobs/actualizar-padron/services/revertBackupStore";
+import { getDownload } from "@/modules/routine-jobs/jobs/shared/downloadStore";
 import { createStepTimer } from "@/modules/routine-jobs/jobs/cargar-padrones/services/runSteps";
 import { EJES_SKIP_KIND, EJES_SKIP_REASON, GEO_TWIN_ROLE } from "@/modules/routine-jobs/jobs/ejes-ide/constants";
 import { runEjesPersistTransaction, type EjesPersistOutcome } from "@/modules/routine-jobs/jobs/ejes-ide/services/writeEjesSteps";
@@ -85,7 +85,7 @@ describe("geometric twins on PGlite (ET-20 to ET-27)", () => {
   };
 
   const readBackup = async (outcome: EjesPersistOutcome): Promise<string> => {
-    const entry = getRevertBackup(outcome.load.backup?.token ?? "");
+    const entry = getDownload(outcome.load.backup?.token ?? "");
     expect(entry).toBeDefined();
     return gunzipSync(await readFile(entry?.filePath ?? "")).toString("utf8");
   };

@@ -31,6 +31,13 @@ export interface PlanFtthPlacemark {
   description: string | null;
 }
 
+export interface PlanFtthKmlExport {
+  token: string;
+  fileName: string;
+  bytes: number;
+  placemarks: number;
+}
+
 export interface PlanFtthResult {
   dryRun: boolean;
   targetModified: boolean;
@@ -45,5 +52,6 @@ export interface PlanFtthResult {
   warnings: string[];
   blockers: string[];
   backup?: TableRevertBackup;
+  kmlExport?: PlanFtthKmlExport;
   stepTimings: StepTiming[];
 }

@@ -3,7 +3,7 @@ import { lstat, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/pr
 import path from "node:path";
 import { buildPlanRecord, isPlanId, isPlanRecord, PLAN_TTL_MS } from "../domain/plan";
 import type { ActualizarPlanRecord, PadronGeometryChange, PlanSnapshot } from "../types";
-import { ensureRevertBackupDirectory, revertBackupDirectory } from "./revertBackupStore";
+import { ensureDownloadDirectory, downloadDirectory } from "../../shared/downloadStore";
 
 const PLANS_DIRECTORY_NAME = "plans";
 const PRIVATE_DIRECTORY_MODE = 0o700;
@@ -11,12 +11,12 @@ const PLAN_FILE_MODE = 0o600;
 const PLAN_FILE_EXTENSION = ".json";
 const PLAN_ID_BYTES = 16;
 
-const plansDirectory = (): string => path.join(revertBackupDirectory(), PLANS_DIRECTORY_NAME);
+const plansDirectory = (): string => path.join(downloadDirectory(), PLANS_DIRECTORY_NAME);
 
 const planFilePath = (planId: string): string => path.join(plansDirectory(), `${planId}${PLAN_FILE_EXTENSION}`);
 
 async function ensurePlansDirectory(): Promise<void> {
-  await ensureRevertBackupDirectory();
+  await ensureDownloadDirectory();
   const directory = plansDirectory();
   await mkdir(directory, { recursive: true, mode: PRIVATE_DIRECTORY_MODE });
   const info = await lstat(directory);

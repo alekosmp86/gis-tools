@@ -4,7 +4,7 @@ import path from "node:path";
 import { gunzipSync } from "node:zlib";
 import { PGlite } from "@electric-sql/pglite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getRevertBackup } from "@/modules/routine-jobs/jobs/actualizar-padron/services/revertBackupStore";
+import { getDownload } from "@/modules/routine-jobs/jobs/shared/downloadStore";
 import { createStepTimer } from "@/modules/routine-jobs/jobs/cargar-padrones/services/runSteps";
 import type { EjesAccepted } from "@/modules/routine-jobs/jobs/ejes-ide/types";
 import { runEjesPersistTransaction, type EjesPersistOutcome } from "@/modules/routine-jobs/jobs/ejes-ide/services/writeEjesSteps";
@@ -71,7 +71,7 @@ describe("ejes topology and vertex cleanup on PGlite (EJ-20, EJ-27, EJ-28)", () 
   const sectionByRef = (ref: number): Promise<Row[]> => rowsOf(database, `SELECT * FROM carto.road_section WHERE reftramo_ideuy = ${ref} ORDER BY id`);
 
   const readBackup = async (outcome: EjesPersistOutcome): Promise<string> => {
-    const entry = getRevertBackup(outcome.load.backup?.token ?? "");
+    const entry = getDownload(outcome.load.backup?.token ?? "");
     expect(entry).toBeDefined();
     return gunzipSync(await readFile(entry?.filePath ?? "")).toString("utf8");
   };

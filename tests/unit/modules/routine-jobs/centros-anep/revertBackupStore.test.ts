@@ -3,11 +3,11 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  ensureRevertBackupDirectory,
-  getRevertBackup,
-  registerRevertBackup,
-  revertBackupDirectory,
-} from "@/modules/routine-jobs/jobs/actualizar-padron/services/revertBackupStore";
+  ensureDownloadDirectory,
+  getDownload,
+  registerDownload,
+  downloadDirectory,
+} from "@/modules/routine-jobs/jobs/shared/downloadStore";
 
 const tempRoot = vi.hoisted(() => ({ directory: "" }));
 
@@ -25,7 +25,7 @@ describe("revert backup store with padron and centros-anep files (CA-12)", () =>
   beforeEach(async () => {
     directory = await mkdtemp(path.join(tmpdir(), "gis-store-"));
     tempRoot.directory = directory;
-    await ensureRevertBackupDirectory();
+    await ensureDownloadDirectory();
   });
 
   afterEach(async () => {
@@ -33,33 +33,33 @@ describe("revert backup store with padron and centros-anep files (CA-12)", () =>
   });
 
   const seed = async (name: string, ageDays: number): Promise<void> => {
-    const filePath = path.join(revertBackupDirectory(), name);
+    const filePath = path.join(downloadDirectory(), name);
     await writeFile(filePath, "x");
     const when = new Date(NOW - ageDays * DAY_MS);
     await utimes(filePath, when, when);
   };
 
   it("should remove expired padron and centros-anep revert files on the next registration and keep fresh and foreign ones", async () => {
-    await mkdir(revertBackupDirectory(), { recursive: true });
+    await mkdir(downloadDirectory(), { recursive: true });
     await seed("padron-revert-carto-padron-old.sql.gz", 8);
     await seed("centros-anep-revert-carto-t-old.sql.gz", 8);
     await seed("centros-anep-revert-carto-t-new.sql.gz", 1);
     await seed("otro-archivo-old.sql.gz", 8);
 
-    await registerRevertBackup({ filePath: "f", fileName: "f.sql.gz", bytes: 1 }, NOW);
+    await registerDownload({ filePath: "f", fileName: "f.sql.gz", bytes: 1 }, NOW);
 
-    expect((await readdir(revertBackupDirectory())).sort()).toEqual([
+    expect((await readdir(downloadDirectory())).sort()).toEqual([
       "centros-anep-revert-carto-t-new.sql.gz",
       "otro-archivo-old.sql.gz",
     ]);
   });
 
   it("should register a centros-anep backup and return it by its token", async () => {
-    const file = { filePath: path.join(revertBackupDirectory(), "centros-anep-revert-a.sql.gz"), fileName: "centros-anep-revert-a.sql.gz", bytes: 9 };
+    const file = { filePath: path.join(downloadDirectory(), "centros-anep-revert-a.sql.gz"), fileName: "centros-anep-revert-a.sql.gz", bytes: 9 };
 
-    const token = await registerRevertBackup(file, NOW);
+    const token = await registerDownload(file, NOW);
 
-    expect(getRevertBackup(token)).toMatchObject(file);
-    expect(getRevertBackup("no-existe")).toBeUndefined();
+    expect(getDownload(token)).toMatchObject(file);
+    expect(getDownload("no-existe")).toBeUndefined();
   });
 });

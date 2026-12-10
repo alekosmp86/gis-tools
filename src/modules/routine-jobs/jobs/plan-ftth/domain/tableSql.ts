@@ -75,6 +75,16 @@ export function buildInsertSql(target: TableLayout): string {
   ].join(" ");
 }
 
+export function buildExportSql(target: TableLayout): string {
+  return [
+    `SELECT ${q(PLAN_FTTH_COLUMN.CONCA)}, ${q(PLAN_FTTH_COLUMN.FUENTE_GEOM)},`,
+    `ST_AsKML(ST_Transform(${q(PLAN_FTTH_COLUMN.GEOM)}, ${PLAN_FTTH_SOURCE_SRID})) AS "kml"`,
+    `FROM ${qualifiedName(target)}`,
+    `WHERE ${q(PLAN_FTTH_COLUMN.PLAN)} = $1::text AND ${q(PLAN_FTTH_COLUMN.CONCA)} IS NOT NULL`,
+    `ORDER BY ${q(PLAN_FTTH_COLUMN.ID)}`,
+  ].join(" ");
+}
+
 export function buildInvalidGeometrySql(): string {
   return [
     `SELECT checked."conca" AS "conca", checked."reason" AS "reason"`,

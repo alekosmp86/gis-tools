@@ -19,7 +19,15 @@ const apiPattern = (endpoint: string): RegExp => new RegExp(String.raw`/api/${en
 const fulfillJson = (route: Route, body: unknown): Promise<void> =>
   route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
 
+const KML_MOCK_TOKEN = "kml-ficticio";
+const KML_MOCK_YEAR = "2026";
+const KML_MOCK_BYTES = 312044;
+
 function resultOf(dryRun: boolean): PlanFtthResult {
+  const placemarks = Array.from({ length: PLACEMARK_COUNT }, (_, index) => ({
+    conca: `ABC${1000 + index}A`,
+    description: index === 0 ? null : "PLANO DE OBRA",
+  }));
   return {
     dryRun,
     targetModified: !dryRun,
@@ -30,13 +38,20 @@ function resultOf(dryRun: boolean): PlanFtthResult {
     tableWouldBeCreated: false,
     rowsBefore: 1180,
     inserted: PLACEMARK_COUNT,
-    placemarks: Array.from({ length: PLACEMARK_COUNT }, (_, index) => ({
-      conca: `ABC${1000 + index}A`,
-      description: index === 0 ? null : "PLANO DE OBRA",
-    })),
+    placemarks,
     warnings: ["Edificio RGN1001 cargado como RNG1001."],
     blockers: [],
     backup: dryRun ? undefined : { token: "respaldo-ficticio", fileName: "plan-ftth-public-planftth2026.sql.gz", bytes: 48213, rows: 1180 },
+    ...(dryRun
+      ? {}
+      : {
+          kmlExport: {
+            token: KML_MOCK_TOKEN,
+            fileName: `Plan_FTTH_${KML_MOCK_YEAR}.kml`,
+            bytes: KML_MOCK_BYTES,
+            placemarks: PLACEMARK_COUNT,
+          },
+        }),
     stepTimings: plannedPlanFtthStepLabels({ dryRun }).map((label) => ({ label, ms: 900 })),
   };
 }
@@ -66,6 +81,9 @@ export async function mockPlanFtthApi(page: Page): Promise<void> {
   });
   await page.route(apiPattern("m/routine-jobs/plan-ftth/status"), (route) =>
     fulfillJson(route, { success: true, job: jobOf(dryRun) }),
+  );
+  await page.route(apiPattern("m/routine-jobs/plan-ftth/kml"), (route) =>
+    route.fulfill({ status: 200, contentType: "application/vnd.google-earth.kml+xml; charset=utf-8", body: PLAN_FTTH_KML }),
   );
   await page.route(apiPattern("m/routine-jobs/actualizar-padron/backup"), (route) =>
     route.fulfill({ status: 200, contentType: "application/gzip", body: Buffer.from("respaldo ficticio") }),
