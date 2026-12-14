@@ -1,8 +1,7 @@
 # Module Authoring Rules
 
 > Canonical source for adding, changing and removing modules. `AGENTS.md` carries the condensed
-> version — keep both in sync. Background and rationale live in
-> `docs/architecture/MODULAR_MONOLITH_AND_MODULES.md`.
+> version — keep both in sync.
 
 ## 1. Decide first: module or core?
 

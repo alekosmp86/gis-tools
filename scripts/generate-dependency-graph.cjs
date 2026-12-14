@@ -2,7 +2,7 @@
  * scripts/generate-dependency-graph.cjs
  *
  * Scans src/ and generates an interactive, standalone dependency graph HTML application.
- * Outputs to public/dependency-graph.html and docs/architecture/dependency-graph.html.
+ * Outputs to public/dependency-graph.html.
  */
 
 const fs = require('fs');
@@ -11,7 +11,6 @@ const path = require('path');
 const rootDir = path.resolve(__dirname, '..');
 const srcDir = path.join(rootDir, 'src');
 const publicOut = path.join(rootDir, 'public', 'dependency-graph.html');
-const docsOut = path.join(rootDir, 'docs', 'architecture', 'dependency-graph.html');
 
 function getAllFiles(dirPath, arrayOfFiles = []) {
   const files = fs.readdirSync(dirPath);
@@ -822,8 +821,3 @@ const html = `<!DOCTYPE html>
 
 fs.writeFileSync(publicOut, html, 'utf8');
 console.log('Written to:', publicOut);
-
-const docsArchDir = path.dirname(docsOut);
-if (!fs.existsSync(docsArchDir)) fs.mkdirSync(docsArchDir, { recursive: true });
-fs.writeFileSync(docsOut, html, 'utf8');
-console.log('Written to:', docsOut);

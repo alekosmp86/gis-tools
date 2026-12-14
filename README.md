@@ -94,8 +94,6 @@ Users can customize map feature styling on the fly:
 
 Detailed technical documentation is maintained inside the [`docs/`](file:///c:/Alekos/Projects/gis-tools/docs/README.md) directory:
 
-- 🏗️ [**Architecture & System Overview**](file:///c:/Alekos/Projects/gis-tools/docs/architecture/ARCHITECTURE.md)
-- 📊 [**Progress & Architecture Records**](file:///c:/Alekos/Projects/gis-tools/docs/architecture/ARCHITECTURE_AND_PROGRESS.md)
 - 💾 [**PostGIS Direct SQL Batch Execution**](file:///c:/Alekos/Projects/gis-tools/docs/database/POSTGIS_DIRECT_SQL_EXECUTION.md)
 - 🗺️ [**Map Canvas Optimization & Sub-Hooks**](file:///c:/Alekos/Projects/gis-tools/docs/map/MAP_CANVAS_RENDERER_OPTIMIZATION.md)
 - 🔍 [**Spatial File Viewer Guide**](file:///c:/Alekos/Projects/gis-tools/docs/tools/FILE_VIEWER_TOOL.md)
