@@ -4,13 +4,13 @@
 > **Status**: Resolved  
 > **Date**: 2026-09-02  
 > **Affected Files**:
-> - [`src/utils/binary/binaryShpReader.ts`](src/utils/binary/binaryShpReader.ts)
-> - [`src/services/parsers/ShapefileParser.ts`](src/services/parsers/ShapefileParser.ts)
-> - [`src/workers/comparisonCore.ts`](src/workers/comparisonCore.ts)
-> - [`src/utils/spatial/projectionUtils.ts`](src/utils/spatial/projectionUtils.ts)
-> - [`src/utils/spatial/geometryComparator.ts`](src/utils/spatial/geometryComparator.ts)
-> - [`src/hooks/useDiscrepancyGeojson.ts`](src/hooks/useDiscrepancyGeojson.ts)
-> - [`src/app/api/db/records/route.ts`](src/app/api/db/records/route.ts)
+> - [`src/utils/binary/binaryShpReader.ts`](../../src/core/binary/BinaryShpReader.ts)
+> - [`src/core/services/parsers/ShapefileParser.ts`](../../src/core/services/parsers/ShapefileParser.ts)
+> - `src/workers/comparisonCore.ts`
+> - `src/utils/spatial/projectionUtils.ts`
+> - `src/utils/spatial/geometryComparator.ts`
+> - [`src/hooks/useDiscrepancyGeojson.ts`](../../src/hooks/useDiscrepancyGeojson.ts)
+> - [`src/app/api/db/records/route.ts`](../../src/app/api/db/records/route.ts)
 
 ---
 
@@ -27,7 +27,7 @@ When uploading a Shapefile package in a `.zip` archive (e.g., `service_area_ultr
 ## 2. Root Cause Analysis & Technical Details
 
 1. **Direct Binary Byte Reading**:
-   The low-level zero-allocation binary reader ([`BinaryShpReader.ts`](src/utils/binaryShpReader.ts)) parsed shape geometry records directly from the raw `.shp` binary byte buffer into GeoJSON `coordinates`.
+   The low-level zero-allocation binary reader ([`BinaryShpReader.ts`](../../src/core/binary/BinaryShpReader.ts)) parsed shape geometry records directly from the raw `.shp` binary byte buffer into GeoJSON `coordinates`.
 
 2. **Projected Coordinate Reference Systems (CRS)**:
    Many GIS Shapefiles use projected coordinate systems (such as UTM Zone 19S/21S, EPSG:32719, Gauß-Krüger, Web Mercator EPSG:3857, etc.) where coordinate values are stored in metric distances (e.g., Easting $X \approx 576{,}000\text{ m}$, Northing $Y \approx 6{,}140{,}000\text{ m}$).
@@ -54,7 +54,7 @@ When uploading a Shapefile package in a `.zip` archive (e.g., `service_area_ultr
    - Updated `readGeometry(recordIndex, transformCoordinate)` to accept an optional coordinate transformation function.
    - Transforms coordinates on-the-fly for `Point`, `MultiPoint`, `Polyline` (`LineString`), and `Polygon` / `MultiPolygon` shapes.
 
-3. **`src/services/parsers/ShapefileParser.ts`**:
+3. **`src/core/services/parsers/ShapefileParser.ts`**:
    - Initializes the projection converter with `extractedPackage.prjText` and passes it to `shpReader.readGeometry(...)` when generating the 50,000-feature initial preview collection.
 
 4. **`src/workers/comparisonCore.ts` & `src/utils/geometryComparator.ts`**:

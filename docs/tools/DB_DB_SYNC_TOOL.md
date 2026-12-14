@@ -36,8 +36,8 @@ Unlike file-based tools, this tool directly queries both live database connectio
 
 ## 3. Key Components & Engines
 
-- **[`DbVsDbComparisonEngine.ts`](src/services/engines/DbVsDbComparisonEngine.ts)**: Fetches records from both databases and offloads multithreaded comparison to the Web Worker.
-- **[`WizardOrchestrator.tsx`](src/components/shared/WizardOrchestrator.tsx)**: Manages step transitions and smooth scroll navigation.
+- **[`DbVsDbComparisonEngine.ts`](../../src/core/services/engines/DbVsDbComparisonEngine.ts)**: Fetches records from both databases and offloads multithreaded comparison to the Web Worker.
+- **[`WizardOrchestrator.tsx`](../../src/ui-kit/components/WizardOrchestrator.tsx)**: Manages step transitions and smooth scroll navigation.
 
 ## 4. Non-Unique Keys (Key Group Pairing)
 

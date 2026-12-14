@@ -45,10 +45,10 @@ Engineered with zero-allocation binary readers and string interning, it supports
 
 ## 3. Key Components & Architecture
 
-- **[`ShapefileParser.ts`](src/services/parsers/ShapefileParser.ts)**: Fast ZIP extraction, binary DBF/SHP reading, projection transformation, and 25k sample preview generation.
-- **[`LoadedShapefileCard.tsx`](src/components/tools/db-shapefile-sync/LoadedShapefileCard.tsx)**: Displays metadata, column lists, and sample preview map.
-- **[`SpatialComparisonEngine.ts`](src/workers/comparison/SpatialComparisonEngine.ts)**: High-performance two-pass comparison engine running in a dedicated Web Worker.
-- **[`SqlPatchGenerator.ts`](src/workers/comparison/SqlPatchGenerator.ts)**: SOLID-compliant SQL generator with primary key optimization and binary SHP geometry reconstruction.
+- **[`ShapefileParser.ts`](../../src/core/services/parsers/ShapefileParser.ts)**: Fast ZIP extraction, binary DBF/SHP reading, projection transformation, and 25k sample preview generation.
+- **[`LoadedShapefileCard.tsx`](../../src/components/tools/db-shapefile-sync/LoadedShapefileCard.tsx)**: Displays metadata, column lists, and sample preview map.
+- **[`SpatialComparisonEngine.ts`](../../src/core/workers/comparison/SpatialComparisonEngine.ts)**: High-performance two-pass comparison engine running in a dedicated Web Worker.
+- **[`SqlPatchGenerator.ts`](../../src/core/workers/comparison/SqlPatchGenerator.ts)**: SOLID-compliant SQL generator with primary key optimization and binary SHP geometry reconstruction.
 
 ## 4. Non-Unique Keys (Key Group Pairing)
 

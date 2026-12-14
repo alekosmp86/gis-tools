@@ -10,14 +10,14 @@ Meanwhile, the user required that the final step (Step 4 `Step4ResultsView`) con
    - In `src/components/tools/db-csv-sync/CsvUploader.tsx`, `<SpatialMapPreview geojson={data.geojson} />` passed the raw, uncapped GeoJSON dataset straight to `useLeafletMap`.
    - While `ShapefileParser.ts` and `useDbQueries.ts` already enforced a preview cap of `25_000` features, `CsvUploader` lacked this limit and rendered 100% of the parsed rows.
 2. **Scattered Magic Number**:
-   - `25_000` was hardcoded independently in `ShapefileParser.ts` and `useDbQueries.ts` without a unified single source of truth in `src/constants/mapConstants.ts`.
+   - `25_000` was hardcoded independently in `ShapefileParser.ts` and `useDbQueries.ts` without a unified single source of truth in `src/core/constants/mapConstants.ts`.
 
 ## Implemented Solution
 1. **Centralized Map Preview Threshold**:
-   - Defined and exported `MAX_MAP_PREVIEW_FEATURES = 25_000` in [`src/constants/mapConstants.ts`](src/constants/mapConstants.ts).
-   - Reused `MAX_MAP_PREVIEW_FEATURES` in [`ShapefileParser.ts`](src/services/parsers/ShapefileParser.ts) and [`useDbQueries.ts`](src/hooks/useDbQueries.ts).
+   - Defined and exported `MAX_MAP_PREVIEW_FEATURES = 25_000` in [`src/core/constants/mapConstants.ts`](../../src/core/constants/mapConstants.ts).
+   - Reused `MAX_MAP_PREVIEW_FEATURES` in [`ShapefileParser.ts`](../../src/core/services/parsers/ShapefileParser.ts) and [`useDbQueries.ts`](../../src/ui-kit/hooks/useDbQueries.ts).
 2. **Dedicated Preview Slicing in `CsvUploader`**:
-   - Created `buildCappedPreviewGeoJson(geojson, maxFeatures)` helper function in [`CsvUploader.tsx`](src/components/tools/db-csv-sync/CsvUploader.tsx).
+   - Created `buildCappedPreviewGeoJson(geojson, maxFeatures)` helper function in [`CsvUploader.tsx`](../../src/components/tools/db-csv-sync/CsvUploader.tsx).
    - Generated a slice of features (`geojson.features.slice(0, MAX_MAP_PREVIEW_FEATURES)`) exclusively for the Step 2 preview map.
    - When capped, rendered an informational warning banner via `AlertMessage` (`AlertType.WARNING`):
      *"Vista previa de muestra: Mostrando los primeros {X} de {Total} registros con geometría en el mapa inicial para asegurar fluidez de navegación. La totalidad de los {Total} registros se auditará y visualizará en el paso final."*
@@ -27,7 +27,7 @@ Meanwhile, the user required that the final step (Step 4 `Step4ResultsView`) con
 
 ## Code Examples & Diff Snippets
 
-### Centralized Constant in `src/constants/mapConstants.ts`
+### Centralized Constant in `src/core/constants/mapConstants.ts`
 ```typescript
 /** Maximum number of features rendered in initial file preview maps to maintain responsiveness and prevent memory exhaustion */
 export const MAX_MAP_PREVIEW_FEATURES = 25_000;

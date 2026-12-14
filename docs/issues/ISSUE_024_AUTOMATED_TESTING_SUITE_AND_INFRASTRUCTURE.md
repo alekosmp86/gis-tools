@@ -32,11 +32,11 @@ La ausencia de un arnés de pruebas automatizadas limitaba la detección tempran
    - Creada y utilizada la rama `testing`.
 
 2. **Pila Tecnológica de Pruebas (Unit + E2E)**:
-   - **Vitest** (`vitest` + `vite`): Configurado mediante [`vitest.config.mts`](vitest.config.mts) con resolución nativa de TypeScript paths (`resolve.tsconfigPaths: true`), ejecución en entorno Node y cobertura con proveedor V8.
-   - **Playwright** (`@playwright/test`): Andamiaje configurado en [`playwright.config.ts`](playwright.config.ts) y prueba de humo inicial en [`tests/e2e/smoke.test.ts`](tests/e2e/smoke.test.ts).
+   - **Vitest** (`vitest` + `vite`): Configurado mediante [`vitest.config.mts`](../../vitest.config.mts) con resolución nativa de TypeScript paths (`resolve.tsconfigPaths: true`), ejecución en entorno Node y cobertura con proveedor V8.
+   - **Playwright** (`@playwright/test`): Andamiaje configurado en [`playwright.config.ts`](../../playwright.config.ts) y prueba de humo inicial en [`tests/e2e/smoke.test.ts`](../../tests/e2e/smoke.test.ts).
 
 3. **Normas y Estándares de Pruebas**:
-   - Codificados en [`.agents/rules/testing_standards.md`](.agents/rules/testing_standards.md) y en [`AGENTS.md`](AGENTS.md).
+   - Codificados en [`.agents/rules/testing_standards.md`](../../.agents/rules/testing_standards.md) y en [`AGENTS.md`](../../AGENTS.md).
    - *Regla de Oro*: Las pruebas son la especificación definitiva. Nunca se alteran aserciones para maquillar código fallido; el código fuente debe corregirse para satisfacer la especificación.
    - Estructura Arrange-Act-Assert (AAA), nombres descriptivos y cobertura exhaustiva de casos de borde.
 

@@ -40,10 +40,10 @@ It natively supports PostGIS geometry representations encoded in tabular data, i
 
 ## 3. Key Components & Architecture
 
-- **[`CsvParser.ts`](src/services/parsers/CsvParser.ts)**: High-speed delimiter detection, line splitting, BOM handling, and EWKB/WKT/LatLng spatial parsing.
-- **[`CsvUploader.tsx`](src/components/tools/db-csv-sync/CsvUploader.tsx)**: Manages Step 2 upload state, column tags, and capped preview map.
-- **[`SqlPatchGenerator.ts`](src/workers/comparison/SqlPatchGenerator.ts)**: Generates PostGIS `UPDATE` and `INSERT` statements with geometry support for both binary Shapefile and CSV sources.
-- **[`SpatialMapPreview.tsx`](src/components/shared/SpatialMapPreview.tsx)**: High-performance Leaflet Canvas renderer streaming vector features via Web Worker chunks.
+- **[`CsvParser.ts`](../../src/core/services/parsers/CsvParser.ts)**: High-speed delimiter detection, line splitting, BOM handling, and EWKB/WKT/LatLng spatial parsing.
+- **[`CsvUploader.tsx`](../../src/components/tools/db-csv-sync/CsvUploader.tsx)**: Manages Step 2 upload state, column tags, and capped preview map.
+- **[`SqlPatchGenerator.ts`](../../src/core/workers/comparison/SqlPatchGenerator.ts)**: Generates PostGIS `UPDATE` and `INSERT` statements with geometry support for both binary Shapefile and CSV sources.
+- **[`SpatialMapPreview.tsx`](../../src/ui-kit/components/SpatialMapPreview.tsx)**: High-performance Leaflet Canvas renderer streaming vector features via Web Worker chunks.
 
 ## 4. Non-Unique Keys (Key Group Pairing)
 

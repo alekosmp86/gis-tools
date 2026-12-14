@@ -8,14 +8,14 @@ En las tres herramientas de sincronización de la plataforma (`db-shapefile-sync
 
 Esta sobrecarga en un único paso confundía al usuario con configuraciones de bajo nivel de bases de datos y codificación antes de haber establecido con claridad qué columnas se iban a comparar.
 
-Asimismo, el componente visualizador de resultados se denominaba rígidamente [`Step4ResultsView.tsx`](src/components/tools/db-sync-common/ComparisonResultsView.tsx), atando su identidad a un número de paso específico que deja de ser válido al expandir el flujo del asistente.
+Asimismo, el componente visualizador de resultados se denominaba rígidamente [`Step4ResultsView.tsx`](../../src/components/tools/db-sync-common/ComparisonResultsView.tsx), atando su identidad a un número de paso específico que deja de ser válido al expandir el flujo del asistente.
 
 ---
 
 ## 2. Root Cause Analysis & Technical Details
 
 ### A. Violación del Principio de Responsabilidad Única (SRP) en el Paso 3
-El componente [`SuidMappingStep.tsx`](src/components/tools/db-sync-common/SuidMappingStep.tsx) y su hook [`useSuidMappingForm.ts`](src/hooks/useSuidMappingForm.ts) gestionaban simultáneamente:
+El componente [`SuidMappingStep.tsx`](../../src/components/tools/db-sync-common/SuidMappingStep.tsx) y su hook [`useSuidMappingForm.ts`](../../src/hooks/useSuidMappingForm.ts) gestionaban simultáneamente:
 - Claves de negocio y correspondencia de nombres de atributos.
 - Estrategia de optimización de índices B-Tree de PostgreSQL (`WHERE id = ...`).
 - Reglas de negocio para parches `INSERT` de campos obligatorios no mapeados.
@@ -31,7 +31,7 @@ Nombrar componentes de vista con prefijos ordinales de paso (`Step4ResultsView`)
 Se implementó una reestructuración desacoplada en **5 pasos modulares**:
 
 1. **Nuevo Paso Intermedio: `SyncParametersStep` (Paso 4)**:
-   - Creado en [`src/components/tools/db-sync-common/SyncParametersStep.tsx`](src/components/tools/db-sync-common/SyncParametersStep.tsx) con su CSS modular.
+   - Creado en [`src/components/tools/db-sync-common/SyncParametersStep.tsx`](../../src/components/tools/db-sync-common/SyncParametersStep.tsx) con su CSS modular.
    - Agrupa en un layout limpio y focalizado:
      - `EncodingToleranceCard`: Control de tolerancia a fallas de codificación (caracteres `Ñ`, Hangul, mojibake).
      - `PkOptimizationCard`: Optimización de sentencia `UPDATE` con `WHERE "id" = ...`.
@@ -39,23 +39,23 @@ Se implementó una reestructuración desacoplada en **5 pasos modulares**:
    - Implementa `React.forwardRef<SyncParametersStepRef>` para orquestación imperativa fluida con `WizardOrchestrator`.
 
 2. **Nuevo Hook Especializado: `useSyncParametersForm`**:
-   - Creado en [`src/hooks/useSyncParametersForm.ts`](src/hooks/useSyncParametersForm.ts).
+   - Creado en [`src/hooks/useSyncParametersForm.ts`](../../src/hooks/useSyncParametersForm.ts).
    - Gestiona de forma aislada la tolerancia, la clave primaria efectiva y los defaults de inserción, calculando `unmappedDbColumns` a partir del mapeo previo del Paso 3.
 
 3. **Purificación del Paso 3: `SuidMappingStep`**:
-   - Refactorizado [`SuidMappingStep.tsx`](src/components/tools/db-sync-common/SuidMappingStep.tsx) y [`useSuidMappingForm.ts`](src/hooks/useSuidMappingForm.ts) para contener exclusivamente:
+   - Refactorizado [`SuidMappingStep.tsx`](../../src/components/tools/db-sync-common/SuidMappingStep.tsx) y [`useSuidMappingForm.ts`](../../src/hooks/useSuidMappingForm.ts) para contener exclusivamente:
      - `SuidSelectorCard`: Selección de identificador SUID simple o compuesto.
      - `AttributeFieldsCard`: Mapeo de atributos 1 a 1.
      - `GeometryToggleCard`: Comparación de geometrías espaciales.
    - El botón siguiente transiciona limpiamente a *"Continuar a Parámetros de Sincronización"*.
 
 4. **Renombrado Agnóstico: `Step4ResultsView` $\rightarrow$ `ComparisonResultsView`**:
-   - Renombrado el archivo a [`ComparisonResultsView.tsx`](src/components/tools/db-sync-common/ComparisonResultsView.tsx) y su hoja de estilos a `ComparisonResultsView.module.css`.
+   - Renombrado el archivo a [`ComparisonResultsView.tsx`](../../src/components/tools/db-sync-common/ComparisonResultsView.tsx) y su hoja de estilos a `ComparisonResultsView.module.css`.
    - Renombrada la interfaz a `ComparisonResultsViewProps` y el componente a `ComparisonResultsView`.
    - Se mantuvo un alias de retrocompatibilidad exportado para evitar rupturas en importaciones heredadas.
 
 5. **Actualización del Wizard en las 3 Herramientas**:
-   - [`db-shapefile-sync/page.tsx`](src/app/tools/db-shapefile-sync/page.tsx), [`db-csv-sync/page.tsx`](src/app/tools/db-csv-sync/page.tsx) y [`db-db-sync/page.tsx`](src/app/tools/db-db-sync/page.tsx) actualizados a la arquitectura de 5 pasos con preservación bidireccional de estados.
+   - [`db-shapefile-sync/page.tsx`](../../src/app/tools/db-shapefile-sync/page.tsx), [`db-csv-sync/page.tsx`](../../src/app/tools/db-csv-sync/page.tsx) y [`db-db-sync/page.tsx`](../../src/app/tools/db-db-sync/page.tsx) actualizados a la arquitectura de 5 pasos con preservación bidireccional de estados.
 
 ---
 
