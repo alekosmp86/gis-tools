@@ -8,7 +8,7 @@ const countOf = (html: string, needle: string): number => html.split(needle).len
 
 describe("ejes-ide job card (EJ-1)", () => {
   it("should be the second job, after Carga de padrones, with the spec id and title", () => {
-    expect(ROUTINE_JOBS.map((job) => job.id)).toEqual([MONTHLY_CARTO_JOB_ID, "ejes-ide", "centros-anep", "plan-ftth"]);
+    expect(ROUTINE_JOBS.map((job) => job.id)).toEqual([MONTHLY_CARTO_JOB_ID, "ejes-ide", "centros-anep", "plan-ftth", "localidades-mdm"]);
     expect(ROUTINE_JOBS[1].title).toBe("Carga de ejes de calles");
   });
 
@@ -22,7 +22,7 @@ describe("ejes-ide job card (EJ-1)", () => {
     const html = renderToStaticMarkup(React.createElement(RoutineJobsDashboard, {}));
 
     expect(html).toContain("Carga de ejes de calles");
-    expect(countOf(html, "Abrir")).toBe(4);
+    expect(countOf(html, "Abrir")).toBe(5);
   });
 
   it("should open its own wizard, with Conexión and a way back to the list", () => {

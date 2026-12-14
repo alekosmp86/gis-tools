@@ -6,12 +6,15 @@ import type { LocalidadesTableRole } from "../../jobs/cargar-localidades/constan
 import type { UnitTableRole } from "../../jobs/unidad-territorial/constants";
 import type { EjesTableRole } from "../../jobs/ejes-ide/constants";
 import type { CentrosTableRole } from "../../jobs/centros-anep/constants";
+import type { LocalidadesMdmTableRole } from "../../jobs/localidades-mdm/constants";
 import type {
   ActualizarJobStatusView,
   ActualizarStartRequest,
   CentrosAnepJobStatusView,
   CentrosAnepStartRequest,
   ClientConnection,
+  LocalidadesMdmJobStatusView,
+  LocalidadesMdmStartRequest,
   PlanFtthJobStatusView,
   PlanFtthStartRequest,
   GeometryMapRequest,
@@ -39,6 +42,8 @@ const CENTROS_ANEP_STATUS_ROUTE = `${BASE_ROUTE}/centros-anep/status`;
 const PLAN_FTTH_START_ROUTE = `${BASE_ROUTE}/plan-ftth/start`;
 const PLAN_FTTH_STATUS_ROUTE = `${BASE_ROUTE}/plan-ftth/status`;
 const PLAN_FTTH_KML_ROUTE = `${BASE_ROUTE}/plan-ftth/kml`;
+const LOCALIDADES_MDM_START_ROUTE = `${BASE_ROUTE}/localidades-mdm/start`;
+const LOCALIDADES_MDM_STATUS_ROUTE = `${BASE_ROUTE}/localidades-mdm/status`;
 const ACTUALIZAR_BACKUP_ROUTE = `${BASE_ROUTE}/actualizar-padron/backup`;
 const ACTUALIZAR_PENDING_CSV_ROUTE = `${BASE_ROUTE}/actualizar-padron/pending-csv`;
 const ACTUALIZAR_GEOMETRIES_ROUTE = `${BASE_ROUTE}/actualizar-padron/geometries`;
@@ -53,7 +58,14 @@ const STATUS_TIMEOUT_MESSAGE = "La consulta del estado tardó demasiado tiempo. 
 type JsonRecord = Record<string, unknown>;
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
-export type ColumnRole = TableRole | ActualizarTableRole | LocalidadesTableRole | UnitTableRole | EjesTableRole | CentrosTableRole;
+export type ColumnRole =
+  | TableRole
+  | ActualizarTableRole
+  | LocalidadesTableRole
+  | UnitTableRole
+  | EjesTableRole
+  | CentrosTableRole
+  | LocalidadesMdmTableRole;
 
 export interface RoutineJobsClientDeps {
   fetch?: FetchLike;
@@ -80,6 +92,8 @@ export interface RoutineJobsClient {
   readCentrosAnepStatus(jobId: string): Promise<CentrosAnepJobStatusView>;
   startPlanFtth(request: PlanFtthStartRequest): Promise<StartResult>;
   readPlanFtthStatus(jobId: string): Promise<PlanFtthJobStatusView>;
+  startLocalidadesMdm(request: LocalidadesMdmStartRequest): Promise<StartResult>;
+  readLocalidadesMdmStatus(jobId: string): Promise<LocalidadesMdmJobStatusView>;
   fetchActualizarBackup(token: string): Promise<Blob>;
   fetchPlanFtthKml(token: string): Promise<Blob>;
   fetchPendingGeometryCsv(planId: string): Promise<Blob>;
@@ -241,6 +255,11 @@ export function createRoutineJobsClient(deps: RoutineJobsClientDeps = {}): Routi
     startPlanFtth: (request) => postStart(fetchImpl, PLAN_FTTH_START_ROUTE, request),
 
     readPlanFtthStatus: (jobId) => readJobStatus<PlanFtthJobStatusView>(fetchImpl, timers, PLAN_FTTH_STATUS_ROUTE, jobId),
+
+    startLocalidadesMdm: (request) => postStart(fetchImpl, LOCALIDADES_MDM_START_ROUTE, request),
+
+    readLocalidadesMdmStatus: (jobId) =>
+      readJobStatus<LocalidadesMdmJobStatusView>(fetchImpl, timers, LOCALIDADES_MDM_STATUS_ROUTE, jobId),
 
     async fetchActualizarBackup(token) {
       const url = `${ACTUALIZAR_BACKUP_ROUTE}?token=${encodeURIComponent(token)}`;

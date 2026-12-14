@@ -13,6 +13,7 @@ import { readEjesIdeGeometryMap } from "./api/ejes-ide/ejesGeometryMap";
 import { readEjesIdeSplitPoints } from "./api/ejes-ide/ejesSplitPoints";
 import { createCentrosAnepHandlers } from "./api/centrosAnepHandlers";
 import { createPlanFtthHandlers } from "./api/planFtthHandlers";
+import { createLocalidadesMdmHandlers } from "./api/localidadesMdmHandlers";
 import { RoutineJobsDashboard } from "./ui/dashboard/RoutineJobsDashboard";
 import { RoutineJobsHomeCard } from "./ui/dashboard/RoutineJobsHomeCard";
 
@@ -29,6 +30,7 @@ const unidadHandlers = createUnidadTerritorialHandlers();
 const ejesIdeHandlers = createEjesIdeHandlers();
 const centrosHandlers = createCentrosAnepHandlers();
 const planFtthHandlers = createPlanFtthHandlers();
+const localidadesMdmHandlers = createLocalidadesMdmHandlers();
 
 export const routineJobsModule: AppModuleManifest = {
   id: routeDeclarations.moduleId,
@@ -59,6 +61,8 @@ export const routineJobsModule: AppModuleManifest = {
     "POST plan-ftth/start": planFtthHandlers.startPlanFtth,
     "GET plan-ftth/status": planFtthHandlers.readPlanFtthStatus,
     "GET plan-ftth/kml": planFtthHandlers.downloadPlanFtthKml,
+    "POST localidades-mdm/start": localidadesMdmHandlers.startLocalidadesMdm,
+    "GET localidades-mdm/status": localidadesMdmHandlers.readLocalidadesMdmStatus,
   }),
   pages: definePageContributions(routeDeclarations, {
     "": RoutineJobsDashboard,

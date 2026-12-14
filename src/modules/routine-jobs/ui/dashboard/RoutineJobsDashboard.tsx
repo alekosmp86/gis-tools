@@ -12,9 +12,11 @@ import { MonthlyCartoUpdate } from "../monthly-carto/MonthlyCartoUpdate";
 import { EjesIdeWizard } from "../ejes-ide/EjesIdeWizard";
 import { CentrosAnepWizard } from "../centros-anep/CentrosAnepWizard";
 import { PlanFtthWizard } from "../plan-ftth/PlanFtthWizard";
+import { LocalidadesMdmWizard } from "../localidades-mdm/LocalidadesMdmWizard";
 import {
   CENTROS_ANEP_JOB_ID,
   EJES_IDE_JOB_ID,
+  LOCALIDADES_MDM_JOB_ID,
   MONTHLY_CARTO_JOB_ID,
   PLAN_FTTH_JOB_ID,
   ROUTINE_JOBS,
@@ -35,6 +37,7 @@ const JOB_VIEWS: Partial<Record<string, React.FC>> = {
   [EJES_IDE_JOB_ID]: EjesIdeWizard,
   [CENTROS_ANEP_JOB_ID]: CentrosAnepWizard,
   [PLAN_FTTH_JOB_ID]: PlanFtthWizard,
+  [LOCALIDADES_MDM_JOB_ID]: LocalidadesMdmWizard,
 };
 
 const LAST = Number.MAX_SAFE_INTEGER;

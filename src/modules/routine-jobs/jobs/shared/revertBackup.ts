@@ -15,6 +15,7 @@ import {
   downloadDirectory,
 } from "./downloadStore";
 import type { RunSession } from "../cargar-padrones/types";
+import type { TableLayout } from "../actualizar-padron/domain/layouts";
 import {
   buildRevertHeadSql,
   buildRevertInsertHead,
@@ -33,14 +34,16 @@ export interface TableRevertBackup {
   rows: number;
 }
 
-interface RowTally {
+export interface RevertTally {
   rows: number;
 }
 
-const revertFileName = (label: string, target: RevertTarget, now: Date): string =>
+type RevertLines = (tally: RevertTally) => AsyncGenerator<string>;
+
+const revertFileName = (label: string, target: TableLayout, now: Date): string =>
   `${label}-revert-${safeIdentifier(target.schema)}-${safeIdentifier(target.table)}-${stampOf(now)}.sql.gz`;
 
-async function* revertChunks(session: RunSession, target: RevertTarget, tally: RowTally): AsyncGenerator<string> {
+async function* revertChunks(session: RunSession, target: RevertTarget, tally: RevertTally): AsyncGenerator<string> {
   for (const line of [...SQL_PREAMBLE, ...buildRevertHeadSql(target)]) yield `${line}\n`;
   let cursor: string | undefined;
   for (;;) {
@@ -60,14 +63,13 @@ async function* revertChunks(session: RunSession, target: RevertTarget, tally: R
 }
 
 async function writeAndRegister(
-  session: RunSession,
-  target: RevertTarget,
+  lines: RevertLines,
   expectedRows: number,
   file: { fileName: string; filePath: string }
 ): Promise<TableRevertBackup> {
   await ensureDownloadDirectory();
-  const tally: RowTally = { rows: 0 };
-  await writeGzipText(revertChunks(session, target, tally), file.filePath);
+  const tally: RevertTally = { rows: 0 };
+  await writeGzipText(lines(tally), file.filePath);
   const bytes = await syncedSize(file.filePath);
   if (tally.rows !== expectedRows) {
     throw new Error(`el respaldo tiene ${tally.rows} filas y la tabla final ${expectedRows}`);
@@ -76,20 +78,31 @@ async function writeAndRegister(
   return { token, fileName: file.fileName, bytes, rows: tally.rows };
 }
 
+/** Writes a gzip revert SQL from a line generator, checks its row count and registers it. Any failure leaves no file behind. */
+export async function writeRevertFile(
+  label: string,
+  target: TableLayout,
+  expectedRows: number,
+  lines: RevertLines,
+  now: Date = new Date()
+): Promise<TableRevertBackup> {
+  const fileName = revertFileName(label, target, now);
+  const filePath = path.join(downloadDirectory(), fileName);
+  try {
+    return await writeAndRegister(lines, expectedRows, { fileName, filePath });
+  } catch (error: unknown) {
+    if (!isExistingFileError(error)) await rm(filePath, { force: true }).catch(() => undefined);
+    throw revertBackupError(error);
+  }
+}
+
 /** Writes the gzip SQL that restores the previous rows of a table. Any failure leaves no file behind. */
-export async function writeTableRevertBackup(
+export function writeTableRevertBackup(
   session: RunSession,
   target: RevertTarget,
   expectedRows: number,
   label: string,
   now: Date = new Date()
 ): Promise<TableRevertBackup> {
-  const fileName = revertFileName(label, target, now);
-  const filePath = path.join(downloadDirectory(), fileName);
-  try {
-    return await writeAndRegister(session, target, expectedRows, { fileName, filePath });
-  } catch (error: unknown) {
-    if (!isExistingFileError(error)) await rm(filePath, { force: true }).catch(() => undefined);
-    throw revertBackupError(error);
-  }
+  return writeRevertFile(label, target, expectedRows, (tally) => revertChunks(session, target, tally), now);
 }

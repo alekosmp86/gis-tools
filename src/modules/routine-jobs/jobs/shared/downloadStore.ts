@@ -6,7 +6,7 @@ import path from "node:path";
 
 const BACKUP_DIRECTORY_NAME = "gis-tools-routine-jobs";
 const PRIVATE_DIRECTORY_MODE = 0o700;
-const BACKUP_FILE_PATTERN = /^(padron|centros-anep|ejes|ejes-ide|plan-ftth)-revert-.*\.sql\.gz$|^plan-ftth-export-.*\.kml$/;
+const BACKUP_FILE_PATTERN = /^(padron|centros-anep|ejes|ejes-ide|plan-ftth|localidades-mdm)-revert-.*\.sql\.gz$|^plan-ftth-export-.*\.kml$/;
 const RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 const REGISTRY_KEY = "__gisToolsRevertBackups";
 

@@ -21,6 +21,10 @@ import type { CargarPadronesParams } from "../jobs/cargar-padrones/types";
 import { UNIT_REQUIRED_COLUMNS_BY_ROLE, type UnitTableRole } from "../jobs/unidad-territorial/constants";
 import { EJES_REQUIRED_COLUMNS_BY_ROLE, type EjesTableRole } from "../jobs/ejes-ide/constants";
 import { CENTROS_REQUIRED_COLUMNS_BY_ROLE, type CentrosTableRole } from "../jobs/centros-anep/constants";
+import {
+  LOCALIDADES_MDM_REQUIRED_COLUMNS_BY_ROLE,
+  type LocalidadesMdmTableRole,
+} from "../jobs/localidades-mdm/constants";
 
 export class RequestInvalidError extends Error {
   override readonly name = "RequestInvalidError";
@@ -33,7 +37,14 @@ export interface CatalogRequest {
   schema: string;
 }
 
-export type ColumnsRole = TableRole | ActualizarTableRole | LocalidadesTableRole | UnitTableRole | EjesTableRole | CentrosTableRole;
+export type ColumnsRole =
+  | TableRole
+  | ActualizarTableRole
+  | LocalidadesTableRole
+  | UnitTableRole
+  | EjesTableRole
+  | CentrosTableRole
+  | LocalidadesMdmTableRole;
 
 export interface ColumnsRequest extends CatalogRequest {
   table: string;
@@ -51,6 +62,7 @@ const COLUMNS_BY_ROLE: Readonly<Record<string, readonly string[]>> = {
   ...UNIT_REQUIRED_COLUMNS_BY_ROLE,
   ...EJES_REQUIRED_COLUMNS_BY_ROLE,
   ...CENTROS_REQUIRED_COLUMNS_BY_ROLE,
+  ...LOCALIDADES_MDM_REQUIRED_COLUMNS_BY_ROLE,
 };
 const ROLE_NAMES: readonly string[] = Object.keys(COLUMNS_BY_ROLE);
 const CLEAR_MODES: readonly string[] = Object.values(CLEAR_MODE);

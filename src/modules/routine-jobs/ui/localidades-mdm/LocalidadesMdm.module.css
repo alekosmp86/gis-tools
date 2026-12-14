@@ -1,0 +1,28 @@
+.stageGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  font-size: 14px;
+}
+
+.stageOption {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.explanation {
+  font-size: 12px;
+  line-height: 1.5;
+  opacity: 0.7;
+  margin: 0;
+}
+
+.csvRow {
+  display: flex;
+  justify-content: flex-end;
+}

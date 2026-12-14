@@ -18,6 +18,7 @@ const EXPECTED_PAGES = [
   "centros-anep",
   "ejes-calles",
   "plan-ftth",
+  "localidades-mdm",
 ];
 const TOPIC_PAGES = EXPECTED_PAGES.slice(1);
 const INDEX_LINK = /\]\(([a-z0-9-]+)\.md\)/g;

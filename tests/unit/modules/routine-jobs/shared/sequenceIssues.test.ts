@@ -1,8 +1,12 @@
-import { describe, expect, it, vi } from "vitest";
+import { PGlite } from "@electric-sql/pglite";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CatalogQuerySession } from "@/core/services/server/tableCatalog/tableCatalog";
+import type { DbColumnMetadata } from "@/core/types/db";
+import type { TableLayout } from "@/modules/routine-jobs/jobs/actualizar-padron/domain/layouts";
 import { addressMasterIssuesOf } from "@/modules/routine-jobs/jobs/shared/addressMasterLinkPreflight";
 import type { WritableTargetLayout } from "@/modules/routine-jobs/jobs/shared/tableResolution";
 import {
+  omittedSequenceUsageIssues,
   sequenceIssuesOf,
   sequenceStateWarnings,
   writeTargetPrivilegeIssues,
@@ -277,5 +281,49 @@ describe("writeTargetPrivilegeIssues and addressMasterIssuesOf pass the mode (SQ
 
     expect([...on, ...off].some((issue) => issue.includes("está en 6"))).toBe(false);
     expect(sqlOf(query).some((sql) => sql.includes("pg_sequence_last_value"))).toBe(false);
+  });
+});
+
+describe("omittedSequenceUsageIssues on PGlite (LM-5)", () => {
+  const SETUP_TIMEOUT_MS = 60_000;
+  const SEQUENCE = "carto.padron_log_id_seq";
+  let database: PGlite;
+
+  beforeEach(async () => {
+    database = new PGlite();
+    await database.exec(`
+      CREATE SCHEMA carto;
+      CREATE SEQUENCE ${SEQUENCE};
+      CREATE TABLE carto.padron_log (id integer DEFAULT nextval('${SEQUENCE}'::regclass) PRIMARY KEY, urn text);
+      CREATE ROLE sequence_updater NOLOGIN;
+      GRANT USAGE ON SCHEMA carto TO sequence_updater;
+      GRANT SELECT, INSERT ON carto.padron_log TO sequence_updater;
+      GRANT UPDATE ON SEQUENCE ${SEQUENCE} TO sequence_updater;
+      SET ROLE sequence_updater;
+    `);
+  }, SETUP_TIMEOUT_MS);
+
+  afterEach(async () => {
+    await database.exec("RESET ROLE").catch(() => undefined);
+    await database.close();
+  }, SETUP_TIMEOUT_MS);
+
+  it("should accept a role holding UPDATE but not USAGE on the omitted sequence, and name the sequence when it holds neither (LM-5)", async () => {
+    const session = {
+      query: async (sql: string, values?: unknown[]) => ({ rows: (await database.query(sql, values)).rows }),
+    } as unknown as CatalogQuerySession;
+    const layout: TableLayout = { schema: "carto", table: "padron_log", columns: { urn: "urn" } };
+    const catalog: DbColumnMetadata[] = [
+      { column_name: "id", data_type: "integer", is_nullable: false, column_default: `nextval('${SEQUENCE}'::regclass)` },
+      { column_name: "urn", data_type: "text", is_nullable: true, column_default: null },
+    ];
+
+    const withUpdate = await omittedSequenceUsageIssues(session, layout, catalog, ["urn"]);
+    await database.exec(`RESET ROLE; REVOKE UPDATE ON SEQUENCE ${SEQUENCE} FROM sequence_updater; SET ROLE sequence_updater;`);
+    const withNeither = await omittedSequenceUsageIssues(session, layout, catalog, ["urn"]);
+
+    expect(withUpdate).toEqual([]);
+    expect(withNeither).toHaveLength(1);
+    expect(withNeither[0]).toContain(`USAGE ni UPDATE sobre la secuencia ${SEQUENCE}`);
   });
 });

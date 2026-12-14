@@ -17,13 +17,15 @@ const countOf = (html: string, needle: string): number => html.split(needle).len
 
 describe("ROUTINE_JOBS", () => {
   it("AP-35: should list Carga de padrones first, then ejes de calles, centros ANEP and Plan FTTH", () => {
-    expect(ROUTINE_JOBS).toHaveLength(4);
+    expect(ROUTINE_JOBS).toHaveLength(5);
     expect(ROUTINE_JOBS[0].id).toBe("actualizacion-mensual-carto");
     expect(ROUTINE_JOBS[0].title).toBe("Carga de padrones");
     expect(ROUTINE_JOBS[2].id).toBe("centros-anep");
     expect(ROUTINE_JOBS[2].title).toBe("Carga de centros ANEP");
     expect(ROUTINE_JOBS[3].id).toBe("plan-ftth");
     expect(ROUTINE_JOBS[3].title).toBe("Carga Plan FTTH (KML)");
+    expect(ROUTINE_JOBS[4].id).toBe("localidades-mdm");
+    expect(ROUTINE_JOBS[4].title).toBe("Carga de localidades MDM");
   });
 
   it("AC-33: should give every job a non-empty Spanish description and a unique id", () => {

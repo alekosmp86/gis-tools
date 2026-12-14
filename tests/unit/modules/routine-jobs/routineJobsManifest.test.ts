@@ -25,6 +25,8 @@ const EXPECTED_ENDPOINTS = [
   "POST ejes-ide/geometry-map",
   "POST centros-anep/start",
   "GET centros-anep/status",
+  "POST localidades-mdm/start",
+  "GET localidades-mdm/status",
   "POST plan-ftth/start",
   "GET plan-ftth/status",
   "GET plan-ftth/kml",

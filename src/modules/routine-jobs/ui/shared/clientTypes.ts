@@ -6,6 +6,8 @@ import type { UnitAddressMasterTable, UnitResult } from "../../jobs/unidad-terri
 import type { CentrosTableRole } from "../../jobs/centros-anep/constants";
 import type { CentrosResult, CentrosTableRef } from "../../jobs/centros-anep/types";
 import type { PlanFtthResult } from "../../jobs/plan-ftth/types";
+import type { CatalogTableRole, LOCALIDADES_MDM_STAGE, UnmappedTableRole } from "../../jobs/localidades-mdm/constants";
+import type { LocalidadesMdmResult, LocalidadesMdmTableRef, RawRow } from "../../jobs/localidades-mdm/types";
 
 export type JobOptions = LoadOptions;
 
@@ -153,3 +155,30 @@ export interface PlanFtthStartRequest {
 }
 
 export type PlanFtthJobStatusView = JobStatusBase<PlanFtthResult>;
+
+export interface LocalidadesMdmSourceRequest {
+  fileName: string;
+  rows: RawRow[];
+}
+
+export interface LocalidadesMdmCatalogStartRequest {
+  connection: ClientConnection;
+  stage: typeof LOCALIDADES_MDM_STAGE.CATALOG;
+  tables: Record<CatalogTableRole, LocalidadesMdmTableRef>;
+  catalog: LocalidadesMdmSourceRequest;
+  mapping: LocalidadesMdmSourceRequest;
+  dryRun: boolean;
+  confirm: boolean;
+}
+
+export interface LocalidadesMdmUnmappedStartRequest {
+  connection: ClientConnection;
+  stage: typeof LOCALIDADES_MDM_STAGE.UNMAPPED;
+  tables: Record<UnmappedTableRole, LocalidadesMdmTableRef>;
+  dryRun: boolean;
+  confirm: boolean;
+}
+
+export type LocalidadesMdmStartRequest = LocalidadesMdmCatalogStartRequest | LocalidadesMdmUnmappedStartRequest;
+
+export type LocalidadesMdmJobStatusView = JobStatusBase<LocalidadesMdmResult>;

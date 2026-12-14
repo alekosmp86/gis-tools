@@ -1,8 +1,9 @@
 import { buildQualifiedTableLabel, quoteIdentifier, resolveSchemaName } from "@/core/services/sqlStatements";
 import type { CatalogQuerySession } from "@/core/services/server/tableCatalog/tableCatalog";
+import type { DbColumnMetadata } from "@/core/types/db";
 import { qualifiedName, type TableLayout } from "../actualizar-padron/domain/layouts";
 import { parseSequenceName } from "../actualizar-padron/domain/sequenceReference";
-import { readTargetStructure } from "./tableFacts";
+import { readIdSequence, readTargetStructure } from "./tableFacts";
 import { idSequenceIssues, inheritanceIssues, notNullIssues, relationFactIssues, relationKindIssues } from "./targetIssues";
 import type { WritableTargetLayout } from "./tableResolution";
 
@@ -180,6 +181,32 @@ export async function sequenceStateWarnings(session: CatalogQuerySession, input:
   if (repairSequences || inserts <= 0 || target.idSequence === null) return [];
   const issues = await sequenceAheadIssues(session, target, target.idSequence, SEQUENCE_AHEAD_HINT);
   if (issues.length > 0 && !dryRun) throw new Error(issues.join(" "));
+  return issues;
+}
+
+const NEXTVAL_PATTERN = /nextval\(/i;
+
+/** A column the run does not write but whose default is a sequence makes every inserted row call nextval: USAGE is needed on it. */
+export async function omittedSequenceUsageIssues(
+  session: CatalogQuerySession,
+  layout: TableLayout,
+  catalog: readonly DbColumnMetadata[],
+  writtenColumns: readonly string[]
+): Promise<string[]> {
+  const issues: string[] = [];
+  const written = new Set(writtenColumns);
+  for (const column of catalog) {
+    if (column.column_default === null || !NEXTVAL_PATTERN.test(column.column_default)) continue;
+    if (written.has(column.column_name)) continue;
+    // One pg client: reads are awaited in turn, so they never overlap.
+    // react-doctor-disable-next-line react-doctor/async-await-in-loop
+    const sequence = await readIdSequence(session, layout, column.column_name, column.column_default);
+    if (sequence === null) continue;
+    // react-doctor-disable-next-line react-doctor/async-await-in-loop
+    if (!(await hasSequencePrivilege(session, SEQUENCE_USE_SQL, sequence))) {
+      issues.push(`No tiene privilegio USAGE ni UPDATE sobre la secuencia ${sequence}, necesario para insertar filas en ${labelOf(layout)}.`);
+    }
+  }
   return issues;
 }
 

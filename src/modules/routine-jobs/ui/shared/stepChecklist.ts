@@ -12,6 +12,8 @@ import { plannedCentrosStepLabels } from "../../jobs/centros-anep/domain/planned
 import type { CentrosAnepRunPlan } from "./centrosAnepRunStore";
 import { plannedPlanFtthStepLabels } from "../../jobs/plan-ftth/domain/plannedSteps";
 import type { PlanFtthRunPlan } from "./planFtthRunStore";
+import { plannedLocalidadesMdmStepLabels } from "../../jobs/localidades-mdm/domain/plannedSteps";
+import type { LocalidadesMdmRunPlan } from "./localidadesMdmRunStore";
 import { RunPhase } from "./jobRunStore";
 
 const STEP_LABEL_VALUES: ReadonlySet<string> = new Set<string>(Object.values(STEP));
@@ -58,7 +60,8 @@ export type RunPlan =
   | UnidadRunPlan
   | EjesRunPlan
   | CentrosAnepRunPlan
-  | PlanFtthRunPlan;
+  | PlanFtthRunPlan
+  | LocalidadesMdmRunPlan;
 
 export interface PlannedLabelsSource {
   steps?: readonly string[];
@@ -71,6 +74,7 @@ const uiLabelOf = (label: string): string => (isStepLabel(label) ? STEP_UI_LABEL
 
 const labelsOfPlan = (plan: RunPlan): readonly string[] => {
   if ("planFtthTable" in plan) return plannedPlanFtthStepLabels(plan);
+  if ("localidadesMdmStage" in plan) return plannedLocalidadesMdmStepLabels({ dryRun: plan.dryRun, stage: plan.localidadesMdmStage });
   if ("ejesStaging" in plan) return plannedEjesStepLabels();
   if ("centrosStaging" in plan) return plannedCentrosStepLabels(plan);
   if ("destinationTable" in plan) return actualizarPlannedStepLabels(plan);
