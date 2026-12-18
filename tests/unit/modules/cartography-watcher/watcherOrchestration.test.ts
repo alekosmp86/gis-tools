@@ -5,12 +5,14 @@ import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import { CkanPortalClient } from "@/modules/cartography-watcher/services/CkanPortalClient";
 import { VaultStorageService } from "@/modules/cartography-watcher/services/VaultStorageService";
 import { WatchedSourcesStorageService } from "@/modules/cartography-watcher/services/WatchedSourcesStorageService";
+import { DirectUrlDownloader } from "@/modules/cartography-watcher/services/DirectUrlDownloader";
 import { WatcherOrchestrator } from "@/modules/cartography-watcher/services/WatcherOrchestrator";
 import { createWatcherHandlers } from "@/modules/cartography-watcher/api/handlers";
 import {
   CatalogFormatFilter,
   SourceBadgeState,
   VaultRenameResult,
+  WatchedSourceKind,
 } from "@/modules/cartography-watcher/types";
 import type { CkanPackage } from "@/modules/cartography-watcher/types";
 
@@ -175,7 +177,7 @@ describe("WatcherOrchestrator: inspection and summaries", () => {
     const summaries = await orchestrator.summarizeSources();
 
     // Assert
-    expect(summaries).toHaveLength(2);
+    expect(summaries).toHaveLength(3);
     expect(summaries[0].status).toBe(SourceBadgeState.ERROR);
     expect(summaries[0].errorMessage).toContain("503");
     expect(summaries[1].status).toBe(SourceBadgeState.UP_TO_DATE);
@@ -223,8 +225,10 @@ describe("WatcherOrchestrator: catalogue", () => {
     const groups = await buildOrchestrator(portal).buildCatalog(CatalogFormatFilter.ALL);
 
     // Assert
-    expect(groups).toHaveLength(1);
-    expect(groups[0].datasetSlug).toBe("ide-direcciones-geograficas-del-uruguay");
+    expect(groups.map((group) => group.datasetSlug).sort()).toEqual([
+      "correo-localidades-no-oficiales",
+      "ide-direcciones-geograficas-del-uruguay",
+    ]);
   });
 });
 
@@ -313,7 +317,28 @@ describe("WatcherOrchestrator: sources", () => {
     await expect(orchestrator.addSource("conjunto-inexistente")).rejects.toThrow(
       /no publica/
     );
-    expect(await orchestrator.listSources()).toHaveLength(2);
+    expect(await orchestrator.listSources()).toHaveLength(3);
+  });
+
+  it("should ship the Correo localities layer as a direct-url default whose URL can be edited on the same host, but not removed", async () => {
+    const CORREO_ID = "correo-localidades-no-oficiales";
+    const newUrl =
+      "https://geo.correo.com.uy/geoserver/wfs?service=WFS&version=1.0.0&request=GetFeature&typeName=visualizador:localidades_no_oficiales_v2&outputFormat=shape-zip";
+    const downloader = {
+      downloadShapefileZip: async () => ({ content: Buffer.alloc(0), warnings: [] }),
+    } as unknown as DirectUrlDownloader;
+    const orchestrator = new WatcherOrchestrator(
+      buildDefaultPortal().buildClient(),
+      new VaultStorageService(vaultRoot),
+      new WatchedSourcesStorageService(vaultRoot),
+      downloader
+    );
+    const find = async () => (await orchestrator.listSources()).find((entry) => entry.id === CORREO_ID);
+
+    expect(await find()).toMatchObject({ kind: WatchedSourceKind.DIRECT_URL, isDefault: true });
+    await orchestrator.updateDirectSource(CORREO_ID, { url: newUrl });
+    expect(await find()).toMatchObject({ kind: WatchedSourceKind.DIRECT_URL, isDefault: true, directUrl: newUrl, portalHost: "geo.correo.com.uy" });
+    await expect(orchestrator.removeSource(CORREO_ID)).rejects.toThrow(/viene incluida con el módulo/);
   });
 
   it("should take the title the portal publishes when adding a source", async () => {
@@ -632,7 +657,7 @@ describe("watcher HTTP handlers", () => {
     // Assert
     expect(response.status).toBe(200);
     expect(payload.success).toBe(true);
-    expect(payload.sources).toHaveLength(2);
+    expect(payload.sources).toHaveLength(3);
   });
 
   it("should reject adding a source with no url instead of guessing one", async () => {
@@ -757,7 +782,7 @@ describe("watcher HTTP handlers", () => {
     ).json();
 
     // Assert
-    expect(payload.summaries).toHaveLength(2);
+    expect(payload.summaries).toHaveLength(3);
     expect(payload.summaries[0].datasetSlug).toBe(DEFAULT_SLUG);
   });
 });

@@ -94,6 +94,12 @@ Presione **Dejar de vigilar**. La fuente sale de la lista. Los archivos que ya s
 > [!WARNING]
 > Las fuentes que vienen con la herramienta no tienen el botón **Dejar de vigilar**. Solo se pueden editar.
 
+## Fuente por defecto: Localidades Correo (no oficiales)
+
+La fuente **Localidades Correo (no oficiales)** viene incluida con el módulo y no se puede eliminar. Es la capa de localidades no oficiales que publica Correo, como URL directa en formato shapefile (ZIP). La usa el trabajo de carga de localidades MDM para completar formas desde un archivo de forma (ver la wiki de esa carga).
+
+Como toda URL directa, **no se guarda en el servidor**: el ZIP se pide a la URL de la fuente cada vez que alguien lo usa. La tarjeta no tiene un botón de descarga. La URL de la fuente se ve solo después de pulsar **Editar** en la tarjeta; puede bajar el ZIP desde el navegador con esa URL. Si descarga el ZIP a su equipo, súbalo al trabajo de localidades MDM.
+
 ## Para ver también
 
 - [Catálogo Cartográfico en las herramientas de sincronización](catalogo-cartografico.md)

@@ -14,7 +14,9 @@ export function isUntouchedDefault(source: WatchedSource): boolean {
     source.portalHost === original.portalHost &&
     source.datasetSlug === original.datasetSlug &&
     source.title === original.title &&
-    source.description === original.description
+    source.description === original.description &&
+    source.kind === original.kind &&
+    source.directUrl === original.directUrl
   );
 }
 
