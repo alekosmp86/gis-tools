@@ -1,4 +1,6 @@
-# Routine jobs: "Carga de localidades MDM" (LM-1 to LM-24)
+# Routine jobs: "Carga de localidades MDM" (LM-1 to LM-32)
+
+> Stage `unmapped` (LM-4 roles, LM-14 to LM-18, LM-29 to LM-31 as to the table) is superseded by `ROUTINE_JOBS_LOCALIDADES_MDM_GEOMETRIA_SPEC.md`; the picker (LM-25 to LM-32) is kept and retargeted there (LG-13). Stage `catalog` (LM-6 to LM-13) still applies.
 
 Ticket CGEO-2264. Replaces a manual Kettle + SQL flow (`C:\Alekos\Tasks\CGEO-2264\`: `Import_Locality_CatalogoMDM.ktr`, `Pasaje_Locality_CatalogoMDM_bdj_carto.ktr`, `Insert_Locality_NuevaNoOficialCorreoMDM_bdj_carto.ktr`, `MapeoLocalidadesMDM.sql`). The SQL script is stale; the DB objects below are the truth.
 
@@ -18,8 +20,14 @@ Facts read from the v1.31 files and dev (not rules):
 
 1. A code whose name changed is updated (name, alias), and listed in the report as a rename.
 2. A code in the database that is not in the new files is kept and reported, never deleted.
-3. The job adds new unmapped localities to `locality_mdm_sin_mapeo` and fills geometry only where `localidad_codigo_cnv` is already set; choosing that code stays manual.
+3. The job adds new unmapped localities to `locality_mdm_sin_mapeo` and fills geometry where `localidad_codigo_cnv` is set; the user chooses that code in the job (decision 5).
 4. The `.xls` files are read by a new parsing library (SheetJS `xlsx`, from the SheetJS CDN tarball: the npm registry copy is old and has known vulnerabilities). The browser parses the files and sends rows as JSON.
+
+## Decisions (user, 2026-12-16)
+
+5. The user chooses `localidad_codigo_cnv` in the job, on the Revisar step, without running SQL. Nothing is preselected.
+6. A map preview shows the shape of a candidate before it is chosen.
+7. Only rows without a code are offered. A code already set is never changed by the job.
 
 ## Job, stages, endpoints
 
@@ -41,7 +49,7 @@ Facts read from the v1.31 files and dev (not rules):
 | View con geometría oficial | `bdj_carto.mv_localidad_mdm_con_geometria_full` | read | unmapped |
 | View con geometría no oficial | `bdj_carto.mv_localidad_mdm_con_geometria_no_oficial` | read | unmapped |
 | Unidades territoriales | `carto.mv_territorial_unit_full` | read | unmapped |
-| Localidades Correo | `bdj_carto.correo_localidades_no_oficial` | read | unmapped |
+| Localidades Correo (superseded, LG-23) | `bdj_carto.correo_localidades_no_oficial` | read | unmapped |
 | Vista unificada | `bdj_carto.mv_locality_mdm_unificada` | refresh text only | unmapped |
 | Vista final | `carto.mv_locality_mdm_full` | refresh text only | unmapped |
 
@@ -66,6 +74,17 @@ Facts read from the v1.31 files and dev (not rules):
 - LM-17: One transaction: insert (a) into `sin_mapeo` copying `locality_mdm_id, code, name, iso_code, name_alias`, system columns and dates from final, with `localidad_codigo_cnv`, `fuente_geometria` and `geometry` NULL; then for (d) set `geometry` and `fuente_geometria` only where `geometry IS NULL`: INE units first (`fuente_geometria = ft_name`), Correo only for rows INE did not fill (`fuente_geometria = fuente`); several candidates for one code are broken deterministically (`ORDER BY` source name, then id). The geometry is transformed to the SRID of the `sin_mapeo.geometry` typmod (`ST_Transform`), never a literal; no SRID is a blocker; the source SRID check covers only the rows that can match. An existing geometry or `fuente_geometria` is never overwritten. Counts must equal the analysis; otherwise rollback. `ANALYZE` afterwards.
 - LM-18: Result: counts per source, rows still needing a manual `localidad_codigo_cnv`, and "Siguiente paso sugerido": refresh `bdj_carto.mv_locality_mdm_unificada`, then `carto.mv_locality_mdm_full` (text only).
 
+## Choosing the code (stage `unmapped`)
+
+- LM-25: Eligible rows: `sin_mapeo` rows with `geometry` NULL and `localidad_codigo_cnv` NULL, plus the codes this run is about to insert (LM-14a). The analysis lists them all (not capped by the sample limits) with code and name.
+- LM-26: Endpoint `POST localidades-mdm/candidates` (read-only, connection and tables in the body) returns every place that has a shape: `{source, id, code, name, department}`. Source is INE (`tut_name = 'LOCALIDAD CENSAL'`, id `ut_id`, department `vmcp_name_dpto`) or Correo (`correo_localidades_no_oficial`, id `id`, department `depto`). Nothing is deduplicated: places sharing a code are all listed, told apart by source, name and department. An entry is identified by `(source, id)`. [Superseded as to Correo by LG-23 (GEOMETRIA spec): the picker offers INE units only; Correo shapes enter through the shapefile.]
+- LM-27: Endpoint `POST localidades-mdm/candidate-geometry` (read-only) returns the entry `(source, id)` as GeoJSON in WGS84; an unknown entry is a Spanish error.
+- LM-28: The selectors appear as soon as Revisar of stage unmapped is opened, without running Analizar first: the candidates response also carries the eligible rows of LM-25, read with the same rule. On Revisar each eligible row has a searchable selector over the candidates (by name, code or department). Suggestions come first: candidates whose name shares a word of 4 or more letters with the locality name, ignoring case and accents, ranked by shared words and then by name (pure function). Nothing is preselected and a row may be left empty. A chosen candidate can be seen on a map, reusing the shared routine-jobs map view. Choices survive moving between steps and are cleared when the connection, tables or stage change.
+- LM-29: The real run request carries `choices: [{code, source, id}]` (stage `unmapped` only). Inside the transaction each choice is checked: the row is eligible (LM-25), appears once, and the entry exists (LM-26). Any failure is a blocker listing the codes and nothing is written.
+- LM-30: In the same transaction, after the insert of LM-17 and before its fill, each chosen row, where `localidad_codigo_cnv IS NULL`, gets `localidad_codigo_cnv` (the entry's code), `localidad_nombre_cnv` (its name), and `geometry` and `fuente_geometria` from exactly that entry (transformed and named as in LM-17). The INE-first order of LM-17 applies only to rows whose code was already set. The updated count must equal the number of choices.
+- LM-31: The revert file (LM-16) also restores `localidad_codigo_cnv`, `localidad_nombre_cnv`, `geometry` and `fuente_geometria` of the chosen rows. Privileges (LM-5) include `UPDATE` on the two code columns, required only when choices are sent.
+- LM-32: The result lists each choice applied (locality, chosen code, name, source) and the rows still without a code.
+
 ## Wizard
 
 - LM-19: Steps Conexión, Archivos (stage `catalog` only: two file pickers, row counts and header validation shown), Tablas (shared `TableSelector`, roles of the chosen stage), Revisar and Resultado, on the shared orchestrator. A first choice on Conexión picks the stage with the explanation of LM-3. "Analizar" is optional; the real run is enabled with the password typed again and the confirmation checked, and re-validates blockers inside its transaction. State, steps and run store live beside the other jobs' (`ui/localidades-mdm/localidadesMdmWizardState.ts`, `ui/localidades-mdm/localidadesMdmWizardSteps.ts`, `ui/shared/localidadesMdmRunStore.ts`).
@@ -74,17 +93,17 @@ Facts read from the v1.31 files and dev (not rules):
 
 ## Documentation and tests
 
-- LM-22: Wiki page `localidades-mdm.md` with a line in its index: the two stages, the refresh order, what is never touched (deletions, existing geometry, `localidad_codigo_cnv` choices).
+- LM-22: Wiki page `localidades-mdm.md` with a line in its index: the two stages, the refresh order, what is never touched (deletions, existing geometry, `localidad_codigo_cnv` values already set), and how to choose a code on Revisar.
 - LM-23: A handful of unit tests per project standards (`keep-tests-minimal`): normalisation and pivot (including `12.0`, empty values, accents), blockers, change classification and renames, the stage-2 classification, request parsing, wizard state; the replace/insert/update and rollback SQL on PGlite where PostGIS is not needed. The wiki content test keeps passing.
 - LM-24: Dev dry run on `bdj_carto` / `carto` with the v1.31 files must report zero new, zero changed (the dev data is v1.31) and the two absent-mapping codes `MAPSS`, `ROSIP` as warnings. Never run a real apply against any database from the agents.
 
 ## Out of scope
 
 - Running `REFRESH MATERIALIZED VIEW`, creating or altering tables or views, deleting rows anywhere.
-- Choosing `localidad_codigo_cnv`, or `localidad_catastral_codigo_legado`.
+- Changing a `localidad_codigo_cnv` that is already set, choosing `localidad_catastral_codigo_legado`, or choosing a code automatically.
 - Populating `carto.locality_mdm.geometry`.
 - Scheduling or receiving the files automatically.
 
 ## Acceptance criteria count
 
-LM-1 to LM-24 (24 criteria).
+LM-1 to LM-32 (32 criteria).

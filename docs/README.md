@@ -28,6 +28,7 @@ Welcome to the **GIS Tools** technical documentation directory. All documentatio
 ### 📋 5. Specifications (`docs/specifications/`)
 - [`REQUERIMIENTOS_Y_ESPECIFICACION.md`](specifications/REQUERIMIENTOS_Y_ESPECIFICACION.md) — System requirements and specifications.
 - [`TASKS.md`](specifications/TASKS.md) — Development task tracking and checklist.
+- [`ROUTINE_JOBS_LOCALIDADES_MDM_GEOMETRIA_SPEC.md`](specifications/ROUTINE_JOBS_LOCALIDADES_MDM_GEOMETRIA_SPEC.md) — Carga de localidades MDM, shapes in carto.locality_mdm (v4, LG-1 to LG-24): stage Geometrías, one table with the origen column; supersedes the stage-2 part of the LM spec.
 - [`COVERAGE_LOADS_AVANCE_FTTH_SPEC.md`](specifications/COVERAGE_LOADS_AVANCE_FTTH_SPEC.md) — Acceptance criteria of the Avance FTTH stage of Cargas de Coberturas (two CSV planillas rebuild the Avance table, history copy, five validation reports).
 
 ### 🐛 6. Issues & Troubleshooting Log (`docs/issues/`)
