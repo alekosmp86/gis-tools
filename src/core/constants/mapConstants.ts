@@ -76,6 +76,7 @@ export const MAP_SECTION_TYPE = {
   MANUAL_NEIGHBOUR: "TRAMO_VIEJO_VECINO",
   MANUAL_NEIGHBOUR_CHOSEN: "TRAMO_VIEJO_A_UNIR",
   EXISTING: "TRAMO_EXISTENTE",
+  LOCALITY_CANDIDATE: "LOCALIDAD_CANDIDATA",
 } as const;
 
 /** Outline types drawn as the underlay of a comparison: thicker, so the outline over them stays visible. */
@@ -155,6 +156,7 @@ const DISCREPANCY_COLORS: Record<string, string> = {
   [MAP_SECTION_TYPE.MANUAL_NEIGHBOUR]: "#f59e0b",
   [MAP_SECTION_TYPE.MANUAL_NEIGHBOUR_CHOSEN]: "#ef4444",
   [MAP_SECTION_TYPE.EXISTING]: "#0ea5e9",
+  [MAP_SECTION_TYPE.LOCALITY_CANDIDATE]: "#a3e635",
   ...recordOf(MAP_MANUAL_PIECE_TYPES, (index) => MANUAL_PIECE_COLORS[index]),
   ...recordOf(MAP_MANUAL_POINT_TYPES, (index) => MANUAL_PIECE_COLORS[index]),
   [MAP_MANUAL_POINT_REVIEW_TYPE]: "#facc15",
@@ -188,6 +190,7 @@ const DISCREPANCY_LABELS: Record<string, string> = {
   ...recordOf(MAP_CANDIDATE_TYPES, (index) => `Candidato ${index + 1}`),
   ...recordOf(MAP_SPLIT_PIECE_TYPES, (index) => `Tramo candidato ${index + 1}`),
   [MAP_SECTION_TYPE.ACCESS_POINT]: "Puntos de acceso",
+  [MAP_SECTION_TYPE.LOCALITY_CANDIDATE]: "Geometría candidata",
   [MAP_SECTION_TYPE.MANUAL_OLD]: "Tramo a reemplazar",
   [MAP_SECTION_TYPE.MANUAL_CANDIDATE]: "Tramo candidato",
   [MAP_SECTION_TYPE.MANUAL_CHOSEN]: "Tramo elegido",

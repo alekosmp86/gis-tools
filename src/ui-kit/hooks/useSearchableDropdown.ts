@@ -34,6 +34,7 @@ export function useSearchableDropdown<TItem extends { name: string }>({
   const [highlightedIndex, setHighlightedIndex] = useState(NO_HIGHLIGHT);
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   if (isDisabled && isOpen) {
     setIsOpen(false);
@@ -59,9 +60,13 @@ export function useSearchableDropdown<TItem extends { name: string }>({
     closeRef.current = close;
   });
 
+  const isInside = (node: Node): boolean =>
+    (containerRef.current?.contains(node) ?? false) || (menuRef.current?.contains(node) ?? false);
+
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+      const target = event.target as Node;
+      if (containerRef.current !== null && !isInside(target)) {
         closeRef.current();
       }
     };
@@ -114,7 +119,7 @@ export function useSearchableDropdown<TItem extends { name: string }>({
 
   const handleContainerBlur = (event: React.FocusEvent) => {
     const nextFocused = event.relatedTarget;
-    if (isOpen && nextFocused instanceof Node && !event.currentTarget.contains(nextFocused)) {
+    if (isOpen && nextFocused instanceof Node && !isInside(nextFocused)) {
       close();
     }
   };
@@ -126,6 +131,7 @@ export function useSearchableDropdown<TItem extends { name: string }>({
     activeIndex,
     containerRef,
     triggerRef,
+    menuRef,
     close,
     toggle,
     changeQuery,

@@ -52,6 +52,14 @@
   transform: rotate(180deg);
 }
 
+.dropdown.dropdownFloating {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: auto;
+  margin: 0;
+}
+
 .dropdown {
   position: absolute;
   top: calc(100% + 6px);
@@ -140,4 +148,18 @@
 .checkIcon {
   color: var(--accent-cyan);
   flex-shrink: 0;
+}
+
+.optionBadged {
+  box-shadow: inset 0 0 0 1px var(--accent-cyan);
+}
+
+.optionBadge {
+  flex-shrink: 0;
+  padding: 0 6px;
+  border: 1px solid var(--accent-cyan);
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--accent-cyan);
 }

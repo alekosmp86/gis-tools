@@ -1,5 +1,5 @@
 .body {
-  --outline-map-height: clamp(360px, 62vh, 640px);
+  --outline-map-height: var(--outline-map-fill, clamp(360px, 62vh, 640px));
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
   gap: 12px;

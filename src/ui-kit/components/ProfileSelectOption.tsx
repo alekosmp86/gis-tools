@@ -6,6 +6,7 @@ interface ProfileSelectOptionProps {
   id: string;
   icon: React.ReactNode;
   label: string;
+  badge?: string;
   isSelected: boolean;
   isHighlighted: boolean;
   onSelect: () => void;
@@ -15,6 +16,7 @@ export const ProfileSelectOption: React.FC<ProfileSelectOptionProps> = ({
   id,
   icon,
   label,
+  badge,
   isSelected,
   isHighlighted,
   onSelect,
@@ -23,7 +25,7 @@ export const ProfileSelectOption: React.FC<ProfileSelectOptionProps> = ({
     id={id}
     type="button"
     tabIndex={-1}
-    className={`${styles.option} ${isSelected ? styles.optionSelected : ""} ${isHighlighted ? styles.optionHighlighted : ""}`}
+    className={`${styles.option} ${badge ? styles.optionBadged : ""} ${isSelected ? styles.optionSelected : ""} ${isHighlighted ? styles.optionHighlighted : ""}`}
     onClick={onSelect}
     role="option"
     aria-selected={isSelected}
@@ -32,6 +34,7 @@ export const ProfileSelectOption: React.FC<ProfileSelectOptionProps> = ({
       {icon}
       <span className={styles.optionText}>{label}</span>
     </div>
+    {badge && <span className={styles.optionBadge}>{badge}</span>}
     {isSelected && <Check size={15} className={styles.checkIcon} />}
   </button>
 );

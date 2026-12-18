@@ -1,6 +1,8 @@
-import React, { useId } from "react";
+import React, { useEffect, useId } from "react";
+import { createPortal } from "react-dom";
 import { AlertCircle, ChevronDown, Info, Loader2 } from "lucide-react";
 import { AlertType } from "@/ui-kit/types/ui";
+import { useFloatingMenu } from "../hooks/useFloatingMenu";
 import { useSearchableDropdown } from "../hooks/useSearchableDropdown";
 import { SearchInput } from "./ui/SearchInput";
 import { ProfileSelectOption } from "./ProfileSelectOption";
@@ -12,6 +14,8 @@ const NO_OPTIONS_MESSAGE = "No hay opciones disponibles.";
 export interface SearchableSelectOption {
   name: string;
   label: string;
+  /** Short text shown as a tag on the option (e.g. a suggestion); the option is highlighted when set. */
+  badge?: string;
 }
 
 export interface SearchableSelectNotice {
@@ -23,7 +27,10 @@ export interface SearchableSelectNotice {
 export interface SearchableSelectProps {
   label: string;
   icon: React.ElementType;
+  /** The text shown on the closed trigger. */
   value: string;
+  /** The `name` of the chosen option, marked as selected in the list; defaults to nothing marked. */
+  selectedName?: string;
   placeholder: string;
   options: readonly SearchableSelectOption[];
   notice?: SearchableSelectNotice;
@@ -32,6 +39,11 @@ export interface SearchableSelectProps {
   onOpenChange: (isOpen: boolean) => void;
   onSelect: (name: string) => void;
 }
+
+/**
+ * A searchable select. The open list is portalled to document.body (fixed under the trigger), so it is never clipped by a scrolling
+ * ancestor. It is not usable inside a dialog opened with showModal(): the portal sits outside the dialog's top layer.
+ */
 
 const emptyMessageOf = (query: string): string =>
   query.trim() === "" ? NO_OPTIONS_MESSAGE : `Sin resultados para «${query.trim()}»`;
@@ -51,6 +63,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
   label,
   icon: Icon,
   value,
+  selectedName,
   placeholder,
   options,
   notice,
@@ -61,7 +74,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
 }) => {
   const idPrefix = useId();
   const isDisabled = Boolean(disabledHint);
-  const { containerRef, triggerRef, ...search } = useSearchableDropdown<SearchableSelectOption>({
+  const { containerRef, triggerRef, menuRef, ...search } = useSearchableDropdown<SearchableSelectOption>({
     items: options,
     pinnedCount: 0,
     isDisabled,
@@ -73,6 +86,18 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
       }
     },
   });
+  useFloatingMenu(search.isOpen, triggerRef, menuRef, search.close);
+  const handleSearchKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Tab") {
+      search.close();
+      triggerRef.current?.focus();
+      return;
+    }
+    search.handleSearchKeyDown(event);
+  };
+  useEffect(() => {
+    if (search.isOpen) menuRef.current?.querySelector("input")?.focus({ preventScroll: true });
+  }, [search.isOpen, menuRef]);
 
   const labelId = `${idPrefix}-label`;
   const valueId = `${idPrefix}-value`;
@@ -113,15 +138,14 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
           </div>
         )}
 
-        {search.isOpen && (
-          <div className={styles.dropdown}>
+        {search.isOpen && createPortal(
+          <div ref={menuRef} className={`${styles.dropdown} ${styles.dropdownFloating}`}>
             <div className={styles.searchRow}>
               <SearchInput
                 compact
-                autoFocus
                 value={search.query}
                 onChange={search.changeQuery}
-                onKeyDown={search.handleSearchKeyDown}
+                onKeyDown={handleSearchKeyDown}
                 ariaLabel={`Buscar en ${label}`}
                 ariaActiveDescendant={search.activeIndex >= 0 ? optionId(search.activeIndex) : undefined}
               />
@@ -138,7 +162,8 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
                       id={optionId(index)}
                       icon={null}
                       label={option.label}
-                      isSelected={option.name === value}
+                      badge={option.badge}
+                      isSelected={option.name === (selectedName ?? value)}
                       isHighlighted={search.activeIndex === index}
                       onSelect={() => search.choose(index)}
                     />
@@ -151,7 +176,8 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
                 )}
               </>
             )}
-          </div>
+          </div>,
+          document.body
         )}
       </div>
     </div>
