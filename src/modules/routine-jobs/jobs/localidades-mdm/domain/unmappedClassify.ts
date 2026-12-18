@@ -1,89 +1,154 @@
 import { SAMPLE_LIMIT } from "../../shared/limits";
 import { plural } from "../../shared/text";
-import type { LocalidadNameRef } from "../types";
+import type { GeometriaListRef, LocalidadNameRef } from "../types";
 
-export interface UnmappedSinMapeoRow {
-  code: string;
-  name: string | null;
-  localidadCodigoCnv: string | null;
-  hasGeometry: boolean;
+export interface RowFact {
+  oficial: boolean;
+  fuente: string | null;
+  codigoFuente: string | null;
+  fuenteRef: string | null;
+  hasShape: boolean;
 }
 
-interface UnmappedClassifyInput {
-  finalRows: readonly LocalidadNameRef[];
-  viewCodes: ReadonlySet<string>;
-  sinMapeoRows: readonly UnmappedSinMapeoRow[];
-  ineCodes: ReadonlySet<string>;
-  correoCodes: ReadonlySet<string>;
+/** The official match: its id in the source, the code and name there, and whether its shape equals the stored one. */
+export interface OfficialFact {
+  id: string;
+  codigo: string;
+  nombre: string | null;
+  fuente: string | null;
+  supported: boolean;
+  sameShape: boolean;
+}
+
+/** An INE unit that fills a row which has a code and no shape. */
+export interface FillFact {
+  id: string;
+  supported: boolean;
+}
+
+export interface LocalidadFacts {
+  code: string;
+  name: string | null;
+  nameAlias: string | null;
+  row: RowFact;
+  official: OfficialFact | null;
+  fillIne: FillFact | null;
+}
+
+export interface UnsupportedCodes {
+  official: string[];
+  fill: string[];
 }
 
 export interface UnmappedAnalysis {
-  newUnmapped: LocalidadNameRef[];
-  inViews: LocalidadNameRef[];
-  notInFinal: LocalidadNameRef[];
-  geometryIne: LocalidadNameRef[];
-  geometryCorreo: LocalidadNameRef[];
-  geometryNone: LocalidadNameRef[];
-  withoutCode: LocalidadNameRef[];
+  finalRows: number;
+  newOfficial: GeometriaListRef[];
+  changedOfficial: GeometriaListRef[];
+  replaced: GeometriaListRef[];
+  withoutShape: GeometriaListRef[];
+  fillIne: GeometriaListRef[];
+  noSource: GeometriaListRef[];
+  eligible: LocalidadNameRef[];
+  officialCodes: string[];
+  unsupported: UnsupportedCodes;
 }
 
-const refOf = (row: { code: string; name: string | null }): LocalidadNameRef => ({ code: row.code, name: row.name });
+const emptyAnalysis = (finalRows: number): UnmappedAnalysis => ({
+  finalRows,
+  newOfficial: [],
+  changedOfficial: [],
+  replaced: [],
+  withoutShape: [],
+  fillIne: [],
+  noSource: [],
+  eligible: [],
+  officialCodes: [],
+  unsupported: { official: [], fill: [] },
+});
 
-const codesOf = (rows: readonly { code: string }[]): Set<string> => new Set(rows.map((row) => row.code));
+const sourceDetailOf = (source: OfficialFact): string => `${source.fuente ?? "sin fuente"} · código ${source.codigo}`;
 
-/** The rows that still need a geometry and have a localidad_codigo_cnv to look it up with. */
-const needingGeometry = (rows: readonly UnmappedSinMapeoRow[]): UnmappedSinMapeoRow[] =>
-  rows.filter((row) => !row.hasGeometry && row.localidadCodigoCnv !== null);
+const listRefOf = (fact: LocalidadFacts, detail: string | null): GeometriaListRef => ({
+  code: fact.code,
+  name: fact.name,
+  detail,
+});
 
-/** Rows still without geometry and without localidad_codigo_cnv: someone has to choose the code. */
-export function withoutCodeOf(rows: readonly UnmappedSinMapeoRow[]): LocalidadNameRef[] {
-  return rows.filter((row) => !row.hasGeometry && row.localidadCodigoCnv === null).map(refOf);
+/** A source change is needed when the row points at another source row, or its shape differs from the official one. */
+const isChangedBy = (row: RowFact, official: OfficialFact): boolean => row.fuenteRef !== official.id || !official.sameShape;
+
+/** LG-8: one row of the analysis per code and class. Read-only; each list is what its write will touch. */
+export function classifyGeometria(facts: readonly LocalidadFacts[]): UnmappedAnalysis {
+  const analysis = emptyAnalysis(facts.length);
+  for (const fact of facts) placeFact(analysis, fact);
+  analysis.eligible = analysis.withoutShape.map((ref) => ({ code: ref.code, name: ref.name }));
+  return analysis;
 }
 
-/** LM-14: classifies the final and sin mapeo tables against the two views and the geometry sources. Read-only. */
-export function classifyUnmapped(input: UnmappedClassifyInput): UnmappedAnalysis {
-  const sinMapeoCodes = codesOf(input.sinMapeoRows);
-  const finalCodes = codesOf(input.finalRows);
-  const needing = needingGeometry(input.sinMapeoRows);
-  const fromIne = needing.filter((row) => input.ineCodes.has(row.localidadCodigoCnv ?? ""));
-  const fromIneRows = new Set(fromIne);
-  const notFromIne = needing.filter((row) => !fromIneRows.has(row));
-  const fromCorreo = notFromIne.filter((row) => input.correoCodes.has(row.localidadCodigoCnv ?? ""));
-  const fromCorreoRows = new Set(fromCorreo);
-  return {
-    newUnmapped: input.finalRows
-      .filter((row) => !input.viewCodes.has(row.code) && !sinMapeoCodes.has(row.code))
-      .map(refOf),
-    inViews: input.sinMapeoRows.filter((row) => input.viewCodes.has(row.code)).map(refOf),
-    notInFinal: input.sinMapeoRows.filter((row) => !finalCodes.has(row.code)).map(refOf),
-    geometryIne: fromIne.map(refOf),
-    geometryCorreo: fromCorreo.map(refOf),
-    geometryNone: notFromIne.filter((row) => !fromCorreoRows.has(row)).map(refOf),
-    withoutCode: withoutCodeOf(input.sinMapeoRows),
-  };
+function placeFact(analysis: UnmappedAnalysis, fact: LocalidadFacts): void {
+  if (fact.official !== null) analysis.officialCodes.push(fact.code);
+  if (fact.official !== null) placeOfficialMatch(analysis, fact, fact.row, fact.official);
+  else placeWithoutOfficial(analysis, fact, fact.row);
 }
 
-const listedCodesOf = (codes: readonly string[]): string => {
+/** LG-11: an official match replaces a non-official row, and sets a shape on a row that has none. */
+function placeOfficialMatch(analysis: UnmappedAnalysis, fact: LocalidadFacts, row: RowFact, official: OfficialFact): void {
+  if (row.oficial) {
+    if (!isChangedBy(row, official)) return;
+    analysis.changedOfficial.push(listRefOf(fact, sourceDetailOf(official)));
+    noteUnsupported(analysis.unsupported.official, fact.code, official.supported);
+    return;
+  }
+  if (row.hasShape) {
+    analysis.replaced.push(listRefOf(fact, `antes: ${row.fuente ?? "sin fuente"}`));
+  } else {
+    analysis.newOfficial.push(listRefOf(fact, sourceDetailOf(official)));
+  }
+  noteUnsupported(analysis.unsupported.official, fact.code, official.supported);
+}
+
+/** No official match: a row without a shape is either listed (no code) or filled from its INE unit. Shapes already there stay. */
+function placeWithoutOfficial(analysis: UnmappedAnalysis, fact: LocalidadFacts, row: RowFact): void {
+  if (row.oficial || row.hasShape) return;
+  if (row.codigoFuente === null) {
+    analysis.withoutShape.push(listRefOf(fact, null));
+    return;
+  }
+  placeFill(analysis, fact, row);
+}
+
+/** A row with a code and no shape: INE fills it, and a list keeps the codes no unit can shape. */
+function placeFill(analysis: UnmappedAnalysis, fact: LocalidadFacts, row: RowFact): void {
+  const detail = `código ${row.codigoFuente ?? ""}`;
+  if (fact.fillIne !== null) {
+    analysis.fillIne.push(listRefOf(fact, detail));
+    noteUnsupported(analysis.unsupported.fill, fact.code, fact.fillIne.supported);
+    return;
+  }
+  analysis.noSource.push(listRefOf(fact, detail));
+}
+
+function noteUnsupported(codes: string[], code: string, supported: boolean): void {
+  if (!supported) codes.push(code);
+}
+
+export const listedCodesOf = (codes: readonly string[]): string => {
   const shown = codes.slice(0, SAMPLE_LIMIT).join(", ");
   return codes.length > SAMPLE_LIMIT ? `${shown} y ${codes.length - SAMPLE_LIMIT} más` : shown;
 };
 
-/** LM-14(b): a sin mapeo code now in a view would duplicate in mv_locality_mdm_unificada and break its refresh. */
-export function inViewsBlockersOf(inViews: readonly LocalidadNameRef[]): string[] {
-  if (inViews.length === 0) return [];
-  const codes = inViews.map((row) => row.code);
-  return [
-    `${plural(codes.length, "localidad de sin mapeo ya tiene", "localidades de sin mapeo ya tienen")} código en una vista de geometría: ${listedCodesOf(codes)}. Quítelas a mano de la tabla sin mapeo: el proceso no borra filas.`,
-  ];
-}
-
-/** LM-14(h): a code repeated in sin mapeo would make the classification and the code-keyed revert ambiguous. */
-export function duplicateCodesBlockersOf(rows: readonly UnmappedSinMapeoRow[]): string[] {
-  const counts = new Map<string, number>();
-  for (const row of rows) counts.set(row.code, (counts.get(row.code) ?? 0) + 1);
-  const repeated = [...counts].filter(([, count]) => count > 1).map(([code]) => code);
-  if (repeated.length === 0) return [];
-  return [
-    `${plural(repeated.length, "código aparece", "códigos aparecen")} más de una vez en la tabla sin mapeo: ${listedCodesOf(repeated)}. Quítelos a mano: el proceso no borra filas.`,
-  ];
+/** A geometry whose SRID cannot be transformed blocks the run: its rows would be written without a shape. */
+export function unsupportedBlockersOf(unsupported: UnsupportedCodes): string[] {
+  const blockers: string[] = [];
+  if (unsupported.official.length > 0) {
+    blockers.push(
+      `${plural(unsupported.official.length, "geometría oficial tiene", "geometrías oficiales tienen")} SRID 0 o desconocido y no se puede transformar: ${listedCodesOf(unsupported.official)}.`
+    );
+  }
+  if (unsupported.fill.length > 0) {
+    blockers.push(
+      `${plural(unsupported.fill.length, "geometría que completaría una fila tiene", "geometrías que completarían filas tienen")} SRID 0 o desconocido y no se puede transformar: ${listedCodesOf(unsupported.fill)}.`
+    );
+  }
+  return blockers;
 }

@@ -1,7 +1,9 @@
 import type { DbConfig } from "@/core/types/db";
 import type { StepTiming } from "../cargar-padrones/types";
 import type { TableRevertBackup } from "../shared/revertBackup";
+import type { ShapeFeatureRef, ShapeMatch } from "./domain/shapeMatch";
 import type {
+  CandidateSource,
   CatalogTableRole,
   LocalidadDataColumn,
   LOCALIDADES_MDM_STAGE,
@@ -55,12 +57,64 @@ export interface LocalidadesMdmCatalogParams {
   confirm: boolean;
 }
 
+export interface LocalidadChoice {
+  code: string;
+  source: CandidateSource;
+  id: string;
+}
+
+export interface ShapeUpload {
+  fileName: string;
+  srid: number;
+  label: string;
+  /** A code attribute was chosen: name matches must share the department prefix. */
+  codeAttribute: boolean;
+  /** A prefix attribute was chosen: name matches must share its two-letter department. */
+  prefixAttribute: boolean;
+  features: ShapeFeatureRef[];
+  accepted: number[];
+}
+
 export interface LocalidadesMdmUnmappedParams {
   config: DbConfig;
   stage: typeof LOCALIDADES_MDM_STAGE.UNMAPPED;
   tables: UnmappedTables;
+  choices: LocalidadChoice[];
+  shapes: ShapeUpload | null;
   dryRun: boolean;
   confirm: boolean;
+}
+
+export interface LocalidadCandidate {
+  source: CandidateSource;
+  id: string;
+  code: string;
+  name: string | null;
+  department: string | null;
+}
+
+export interface AppliedLocalidadChoice {
+  code: string;
+  localityName: string | null;
+  chosenCode: string;
+  chosenName: string | null;
+  source: CandidateSource;
+}
+
+export interface LocalidadesCandidatesParams {
+  config: DbConfig;
+  tables: UnmappedTables;
+}
+
+/** The picker's places and the rows of LM-25 that need a code. */
+export interface LocalidadCandidatesReply {
+  candidates: LocalidadCandidate[];
+  eligible: LocalidadNameRef[];
+}
+
+export interface LocalidadesCandidateGeometryParams extends LocalidadesCandidatesParams {
+  source: CandidateSource;
+  id: string;
 }
 
 export type LocalidadesMdmParams = LocalidadesMdmCatalogParams | LocalidadesMdmUnmappedParams;
@@ -125,21 +179,31 @@ export interface LocalidadesMdmCatalogResult {
   stepTimings: StepTiming[];
 }
 
-export interface LocalidadesUnmappedCounts {
-  sinMapeoRows: number;
-  newUnmapped: number;
-  inViews: number;
-  notInFinal: number;
-  geometryIne: number;
-  geometryCorreo: number;
-  geometryNone: number;
-  withoutCode: number;
-  inserted: number;
-  filledIne: number;
-  filledCorreo: number;
+/** A locality of the Geometrías stage with its source detail (the previous source for a replaced row). */
+export interface GeometriaListRef extends LocalidadNameRef {
+  detail: string | null;
 }
 
-export type LocalidadesUnmappedLists = Record<UnmappedListKey, LocalidadNameRef[]>;
+export interface LocalidadesUnmappedCounts {
+  finalRows: number;
+  shapeFill: number;
+  shapeUpdate: number;
+  shapeOfficial: number;
+  shapeUnmatched: number;
+  shapeWritten: number;
+  newOfficial: number;
+  changedOfficial: number;
+  replaced: number;
+  withoutShape: number;
+  fillIne: number;
+  noSource: number;
+  updated: number;
+  filledIne: number;
+  choicesApplied: number;
+  rowsWithoutShape: number;
+}
+
+export type LocalidadesUnmappedLists = Record<UnmappedListKey, GeometriaListRef[]>;
 
 export interface LocalidadesMdmUnmappedResult {
   stage: typeof LOCALIDADES_MDM_STAGE.UNMAPPED;
@@ -148,6 +212,9 @@ export interface LocalidadesMdmUnmappedResult {
   outcomeUnknown: boolean;
   counts: LocalidadesUnmappedCounts;
   lists: LocalidadesUnmappedLists;
+  eligible: LocalidadNameRef[];
+  shapeMatches: ShapeMatch[];
+  choicesApplied: AppliedLocalidadChoice[];
   blockers: string[];
   privilegeInfo: string[];
   revertBackup?: TableRevertBackup;

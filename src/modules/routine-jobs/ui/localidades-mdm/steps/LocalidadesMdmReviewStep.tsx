@@ -83,6 +83,10 @@ export interface LocalidadesMdmReviewStepProps {
   onConfirmationChange: (patch: Partial<LocalidadesMdmConfirmation>) => void;
   onAnalyze: () => void;
   onLoad: () => void;
+  /** The code picker of the unmapped stage, shown above the confirmation. */
+  choicesSection?: React.ReactNode;
+  /** The optional shapefile of the unmapped stage (LG-19). */
+  shapesSection?: React.ReactNode;
 }
 
 export const LocalidadesMdmReviewStep: React.FC<LocalidadesMdmReviewStepProps> = ({
@@ -95,6 +99,8 @@ export const LocalidadesMdmReviewStep: React.FC<LocalidadesMdmReviewStepProps> =
   onConfirmationChange,
   onAnalyze,
   onLoad,
+  choicesSection,
+  shapesSection,
 }) => {
   const { connection } = request;
   const blocked = busy || runBlockedReason !== null;
@@ -110,6 +116,8 @@ export const LocalidadesMdmReviewStep: React.FC<LocalidadesMdmReviewStepProps> =
         {tableRowsOf(request)}
       </dl>
 
+      {choicesSection}
+      {shapesSection}
       <AlertMessage type={AlertType.WARNING} text={text.warning} />
 
       <div className={styles.gridAligned}>

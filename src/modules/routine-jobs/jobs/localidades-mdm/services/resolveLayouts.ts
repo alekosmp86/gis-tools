@@ -16,7 +16,7 @@ import {
   LOCALIDAD_COLUMN,
   LOCALIDAD_DATA_COLUMNS,
   LOCALIDAD_FINAL_WRITTEN_COLUMNS,
-  LOCALIDADES_MDM_REQUIRED_COLUMNS_BY_ROLE,
+  CATALOG_REQUIRED_COLUMNS_BY_ROLE,
   LOCALIDADES_MDM_TABLE_ROLE,
 } from "../constants";
 import { limitsOf, tightestLimits } from "../domain/columnLimits";
@@ -37,7 +37,7 @@ const specOf = (params: LocalidadesMdmCatalogParams, role: typeof LOCALIDADES_MD
   label: labelOfLocalidadesTable(params.tables, role),
   schema: params.tables[role].schema,
   table: params.tables[role].table,
-  required: LOCALIDADES_MDM_REQUIRED_COLUMNS_BY_ROLE[role],
+  required: CATALOG_REQUIRED_COLUMNS_BY_ROLE[role],
 });
 
 

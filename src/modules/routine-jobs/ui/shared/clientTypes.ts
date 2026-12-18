@@ -1,3 +1,4 @@
+import type { ShapeFeatureRef } from "../../jobs/localidades-mdm/domain/shapeMatch";
 import type { LoadOptions } from "../../jobs/cargar-padrones/domain/loadSql";
 import type { CargarPadronesResult } from "../../jobs/cargar-padrones/types";
 import type { AcceptedGeometry, ActualizarPadronResult, GeometryMapItem, PairChoice } from "../../jobs/actualizar-padron/types";
@@ -6,8 +7,18 @@ import type { UnitAddressMasterTable, UnitResult } from "../../jobs/unidad-terri
 import type { CentrosTableRole } from "../../jobs/centros-anep/constants";
 import type { CentrosResult, CentrosTableRef } from "../../jobs/centros-anep/types";
 import type { PlanFtthResult } from "../../jobs/plan-ftth/types";
-import type { CatalogTableRole, LOCALIDADES_MDM_STAGE, UnmappedTableRole } from "../../jobs/localidades-mdm/constants";
-import type { LocalidadesMdmResult, LocalidadesMdmTableRef, RawRow } from "../../jobs/localidades-mdm/types";
+import type {
+  CandidateSource,
+  CatalogTableRole,
+  LOCALIDADES_MDM_STAGE,
+  UnmappedTableRole,
+} from "../../jobs/localidades-mdm/constants";
+import type {
+  LocalidadChoice,
+  LocalidadesMdmResult,
+  LocalidadesMdmTableRef,
+  RawRow,
+} from "../../jobs/localidades-mdm/types";
 
 export type JobOptions = LoadOptions;
 
@@ -171,12 +182,36 @@ export interface LocalidadesMdmCatalogStartRequest {
   confirm: boolean;
 }
 
+/** LG-19: the optional shapefile as the run request carries it. */
+export interface ShapeUploadRequest {
+  fileName: string;
+  srid: number;
+  label: string;
+  prefixAttribute: boolean;
+  features: ShapeFeatureRef[];
+  accepted: number[];
+}
+
 export interface LocalidadesMdmUnmappedStartRequest {
   connection: ClientConnection;
   stage: typeof LOCALIDADES_MDM_STAGE.UNMAPPED;
   tables: Record<UnmappedTableRole, LocalidadesMdmTableRef>;
+  choices: LocalidadChoice[];
+  shapes: ShapeUploadRequest | null;
   dryRun: boolean;
   confirm: boolean;
+}
+
+export type LocalidadCandidateTables = Record<UnmappedTableRole, LocalidadesMdmTableRef>;
+
+export interface LocalidadesMdmCandidatesRequest {
+  connection: ClientConnection;
+  tables: LocalidadCandidateTables;
+}
+
+export interface LocalidadesMdmCandidateGeometryRequest extends LocalidadesMdmCandidatesRequest {
+  source: CandidateSource;
+  id: string;
 }
 
 export type LocalidadesMdmStartRequest = LocalidadesMdmCatalogStartRequest | LocalidadesMdmUnmappedStartRequest;

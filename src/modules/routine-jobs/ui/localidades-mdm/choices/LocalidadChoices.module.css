@@ -1,0 +1,166 @@
+.section {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.hint {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+
+.loading {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+
+.spin {
+  flex-shrink: 0;
+  animation: spin 1s linear infinite;
+}
+
+.checkRow {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8125rem;
+}
+
+.note {
+  margin: 0.25rem 0 0;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.stateRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation: none;
+  }
+}
+
+.scroller {
+  max-height: 26rem;
+  overflow-y: auto;
+  padding-right: 0.5rem;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-color) transparent;
+}
+
+.scroller:focus-visible {
+  outline: 2px solid var(--accent-cyan);
+  outline-offset: 2px;
+}
+
+.count {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+.list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.625rem 0;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.line {
+  display: grid;
+  grid-template-columns: minmax(12rem, 1fr) minmax(16rem, 2fr) 3.5rem;
+  align-items: end;
+  gap: 0.5rem;
+}
+
+@media (max-width: 48rem) {
+  .line {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.locality {
+  display: grid;
+  align-content: center;
+  gap: 0.125rem;
+  align-self: end;
+  height: 2.625rem;
+  font-size: 0.875rem;
+}
+
+@media (max-width: 48rem) {
+  .locality {
+    height: auto;
+  }
+}
+
+.localityCode {
+  font-family: monospace;
+  font-size: 0.8125rem;
+}
+
+.picker {
+  min-width: 0;
+}
+
+.picker button[aria-haspopup="listbox"] {
+  box-sizing: border-box;
+  height: 2.625rem;
+}
+
+.rowActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.25rem;
+  height: 2.625rem;
+  min-width: 0;
+}
+
+.clearButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.25rem;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  color: inherit;
+}
+
+.mapFrame {
+  --outline-map-fill: 100%;
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+  height: min(70vh, 640px);
+  min-height: 24rem;
+}

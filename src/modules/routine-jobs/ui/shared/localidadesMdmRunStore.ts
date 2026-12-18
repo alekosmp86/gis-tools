@@ -13,6 +13,7 @@ import { createRoutineJobsClient } from "./routineJobsClient";
 export interface LocalidadesMdmRunPlan {
   dryRun: boolean;
   localidadesMdmStage: LocalidadesMdmStage;
+  choices?: readonly unknown[];
 }
 
 export type LocalidadesMdmRunSnapshot = RunSnapshot<LocalidadesMdmJobStatusView, LocalidadesMdmRunPlan>;
@@ -36,6 +37,7 @@ const MESSAGES: RunMessages = {
 const planOf = (request: LocalidadesMdmStartRequest): LocalidadesMdmRunPlan => ({
   dryRun: request.dryRun,
   localidadesMdmStage: request.stage,
+  choices: "choices" in request ? request.choices : undefined,
 });
 
 function createLocalidadesMdmRunStore(deps: LocalidadesMdmRunStoreDeps): LocalidadesMdmRunStore {

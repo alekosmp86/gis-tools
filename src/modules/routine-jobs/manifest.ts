@@ -14,6 +14,7 @@ import { readEjesIdeSplitPoints } from "./api/ejes-ide/ejesSplitPoints";
 import { createCentrosAnepHandlers } from "./api/centrosAnepHandlers";
 import { createPlanFtthHandlers } from "./api/planFtthHandlers";
 import { createLocalidadesMdmHandlers } from "./api/localidadesMdmHandlers";
+import { readLocalidadesMdmCandidateGeometry, readLocalidadesMdmCandidates } from "./api/localidadesMdmCandidates";
 import { RoutineJobsDashboard } from "./ui/dashboard/RoutineJobsDashboard";
 import { RoutineJobsHomeCard } from "./ui/dashboard/RoutineJobsHomeCard";
 
@@ -63,6 +64,8 @@ export const routineJobsModule: AppModuleManifest = {
     "GET plan-ftth/kml": planFtthHandlers.downloadPlanFtthKml,
     "POST localidades-mdm/start": localidadesMdmHandlers.startLocalidadesMdm,
     "GET localidades-mdm/status": localidadesMdmHandlers.readLocalidadesMdmStatus,
+    "POST localidades-mdm/candidates": readLocalidadesMdmCandidates,
+    "POST localidades-mdm/candidate-geometry": readLocalidadesMdmCandidateGeometry,
   }),
   pages: definePageContributions(routeDeclarations, {
     "": RoutineJobsDashboard,

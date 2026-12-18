@@ -2,8 +2,8 @@ import type { RunSession } from "../../cargar-padrones/types";
 import { numberOf } from "../../shared/rowMapping";
 
 /** Runs a write whose only result is a count under the given alias. */
-export async function writtenCount(session: RunSession, sql: string, alias: string): Promise<number> {
-  const result = await session.query(sql);
+export async function writtenCount(session: RunSession, sql: string, alias: string, params?: unknown[]): Promise<number> {
+  const result = await session.query(sql, params);
   return numberOf(result.rows[0]?.[alias]);
 }
 

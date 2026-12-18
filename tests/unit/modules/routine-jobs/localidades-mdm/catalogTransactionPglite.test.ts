@@ -12,8 +12,7 @@ import {
   LOCALIDAD_REVERT_COLUMNS,
   LOCALIDADES_MDM_STAGE,
 } from "@/modules/routine-jobs/jobs/localidades-mdm/constants";
-import { buildChangedRevertLinesSql } from "@/modules/routine-jobs/jobs/localidades-mdm/domain/revertSql";
-import { buildRevertDeleteInsertedSql } from "@/modules/routine-jobs/jobs/localidades-mdm/domain/unmappedRevertSql";
+import { buildChangedRevertLinesSql, buildRevertDeleteInsertedSql } from "@/modules/routine-jobs/jobs/localidades-mdm/domain/revertSql";
 import type { LocalidadRecord, LocalidadesMdmCatalogParams } from "@/modules/routine-jobs/jobs/localidades-mdm/types";
 import type { LocalidadesResolved } from "@/modules/routine-jobs/jobs/localidades-mdm/services/resolveLayouts";
 import { runLocalidadesTransaction } from "@/modules/routine-jobs/jobs/localidades-mdm/services/localidadesSteps";

@@ -24,7 +24,9 @@
     { "path": "plan-ftth/status", "method": "GET", "runtime": "nodejs", "dynamic": "force-dynamic" },
     { "path": "plan-ftth/kml", "method": "GET", "runtime": "nodejs", "dynamic": "force-dynamic" },
     { "path": "localidades-mdm/start", "method": "POST", "runtime": "nodejs", "dynamic": "force-dynamic" },
-    { "path": "localidades-mdm/status", "method": "GET", "runtime": "nodejs", "dynamic": "force-dynamic" }
+    { "path": "localidades-mdm/status", "method": "GET", "runtime": "nodejs", "dynamic": "force-dynamic" },
+    { "path": "localidades-mdm/candidates", "method": "POST", "runtime": "nodejs", "dynamic": "force-dynamic" },
+    { "path": "localidades-mdm/candidate-geometry", "method": "POST", "runtime": "nodejs", "dynamic": "force-dynamic" }
   ],
   "pages": [
     { "path": "", "title": "Trabajos de rutina" }

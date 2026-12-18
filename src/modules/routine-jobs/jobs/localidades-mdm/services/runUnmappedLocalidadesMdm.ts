@@ -10,9 +10,16 @@ import {
   UNMAPPED_LIST_KEY,
   UNMAPPED_TABLE_ROLES,
 } from "../constants";
+import type { UnmappedAnalysis } from "../domain/unmappedClassify";
+import { SHAPE_MATCH_CLASS, type ShapeMatch } from "../domain/shapeMatch";
 import { plannedLocalidadesMdmStepLabels } from "../domain/plannedSteps";
 import { assertDistinctLocalidadesTables, labelsOfLocalidadesTables, unmappedRefreshStatements } from "../domain/tableRoles";
-import type { LocalidadesMdmUnmappedParams, LocalidadesUnmappedCounts, LocalidadesUnmappedLists, LocalidadesMdmUnmappedResult } from "../types";
+import type {
+  LocalidadesMdmUnmappedParams,
+  LocalidadesMdmUnmappedResult,
+  LocalidadesUnmappedCounts,
+  LocalidadesUnmappedLists,
+} from "../types";
 import { runUnmappedTransaction, type UnmappedOutcome } from "./unmappedSteps";
 import { resolveUnmappedLayouts, unmappedPrivilegeIssues, type UnmappedResolved } from "./unmappedResolve";
 
@@ -35,33 +42,48 @@ async function checksOf(
   return { blockers, privilegeInfo: params.dryRun ? privilegeIssues : [] };
 }
 
+/** The fills and the updates go out whole, so the picker can accept any of them; the rest are capped like the other lists. */
+const isAcceptableClass = (match: ShapeMatch): boolean =>
+  match.cls === SHAPE_MATCH_CLASS.FILL || match.cls === SHAPE_MATCH_CLASS.UPDATE;
+
+const shapeMatchesOf = (matches: readonly ShapeMatch[]): ShapeMatch[] => [
+  ...matches.filter(isAcceptableClass),
+  ...capped(matches.filter((match) => !isAcceptableClass(match))),
+];
+
+const countOfClass = (outcome: UnmappedOutcome, cls: string): number =>
+  outcome.shapes.matches.filter((match) => match.cls === cls).length;
+
 function countsOf(outcome: UnmappedOutcome): LocalidadesUnmappedCounts {
-  const { analysis } = outcome;
+  const { analysis, totals, writes } = outcome;
   return {
-    sinMapeoRows: outcome.sinMapeoRows,
-    newUnmapped: analysis.newUnmapped.length,
-    inViews: analysis.inViews.length,
-    notInFinal: analysis.notInFinal.length,
-    geometryIne: analysis.geometryIne.length,
-    geometryCorreo: analysis.geometryCorreo.length,
-    geometryNone: analysis.geometryNone.length,
-    withoutCode: outcome.withoutCode.length,
-    inserted: outcome.inserted,
-    filledIne: outcome.filledIne,
-    filledCorreo: outcome.filledCorreo,
+    finalRows: analysis.finalRows,
+    shapeFill: countOfClass(outcome, SHAPE_MATCH_CLASS.FILL),
+    shapeUpdate: countOfClass(outcome, SHAPE_MATCH_CLASS.UPDATE),
+    shapeOfficial: countOfClass(outcome, SHAPE_MATCH_CLASS.OFFICIAL),
+    shapeUnmatched: outcome.shapes.matches.filter((match) => match.cls === SHAPE_MATCH_CLASS.UNMATCHED || match.cls === SHAPE_MATCH_CLASS.AMBIGUOUS).length,
+    shapeWritten: writes.shapeWritten,
+    newOfficial: analysis.newOfficial.length,
+    changedOfficial: analysis.changedOfficial.length,
+    replaced: analysis.replaced.length,
+    withoutShape: analysis.withoutShape.length,
+    fillIne: analysis.fillIne.length,
+    noSource: analysis.noSource.length,
+    updated: writes.updated,
+    filledIne: writes.filledIne,
+    choicesApplied: writes.choicesApplied.length,
+    rowsWithoutShape: totals.withoutShape,
   };
 }
 
-function listsOf(outcome: UnmappedOutcome): LocalidadesUnmappedLists {
-  const { analysis } = outcome;
+function listsOf(analysis: UnmappedAnalysis): LocalidadesUnmappedLists {
   return {
-    [UNMAPPED_LIST_KEY.NEW]: capped(analysis.newUnmapped),
-    [UNMAPPED_LIST_KEY.IN_VIEWS]: capped(analysis.inViews),
-    [UNMAPPED_LIST_KEY.NOT_IN_FINAL]: capped(analysis.notInFinal),
-    [UNMAPPED_LIST_KEY.GEOMETRY_INE]: capped(analysis.geometryIne),
-    [UNMAPPED_LIST_KEY.GEOMETRY_CORREO]: capped(analysis.geometryCorreo),
-    [UNMAPPED_LIST_KEY.GEOMETRY_NONE]: capped(analysis.geometryNone),
-    [UNMAPPED_LIST_KEY.WITHOUT_CODE]: capped(outcome.withoutCode),
+    [UNMAPPED_LIST_KEY.NEW_OFFICIAL]: capped(analysis.newOfficial),
+    [UNMAPPED_LIST_KEY.CHANGED_OFFICIAL]: capped(analysis.changedOfficial),
+    [UNMAPPED_LIST_KEY.REPLACED]: capped(analysis.replaced),
+    [UNMAPPED_LIST_KEY.WITHOUT_SHAPE]: capped(analysis.withoutShape),
+    [UNMAPPED_LIST_KEY.FILL_INE]: capped(analysis.fillIne),
+    [UNMAPPED_LIST_KEY.NO_SOURCE]: capped(analysis.noSource),
   };
 }
 
@@ -77,7 +99,10 @@ function buildUnmappedResult(
     targetModified: outcome.targetModified,
     outcomeUnknown: outcome.outcomeUnknown,
     counts: countsOf(outcome),
-    lists: listsOf(outcome),
+    lists: listsOf(outcome.analysis),
+    eligible: outcome.analysis.eligible,
+    shapeMatches: shapeMatchesOf(outcome.shapes.matches),
+    choicesApplied: outcome.writes.choicesApplied,
     blockers: params.dryRun ? [...checks.blockers, ...outcome.blockers] : [],
     privilegeInfo: checks.privilegeInfo,
     ...(outcome.revertBackup === undefined ? {} : { revertBackup: outcome.revertBackup }),

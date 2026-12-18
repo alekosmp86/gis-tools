@@ -22,9 +22,19 @@ import { UNIT_REQUIRED_COLUMNS_BY_ROLE, type UnitTableRole } from "../jobs/unida
 import { EJES_REQUIRED_COLUMNS_BY_ROLE, type EjesTableRole } from "../jobs/ejes-ide/constants";
 import { CENTROS_REQUIRED_COLUMNS_BY_ROLE, type CentrosTableRole } from "../jobs/centros-anep/constants";
 import {
-  LOCALIDADES_MDM_REQUIRED_COLUMNS_BY_ROLE,
+  CATALOG_REQUIRED_COLUMNS_BY_ROLE,
+  LOCALIDADES_MDM_TABLE_ROLE,
+  UNMAPPED_REQUIRED_COLUMNS_BY_ROLE,
   type LocalidadesMdmTableRole,
 } from "../jobs/localidades-mdm/constants";
+
+/** The final table serves both stages: a role check must cover the catalog columns and the shape columns of stage Geometrías. */
+const LOCALIDADES_FINAL_COLUMNS: readonly string[] = [
+  ...new Set([
+    ...CATALOG_REQUIRED_COLUMNS_BY_ROLE[LOCALIDADES_MDM_TABLE_ROLE.FINAL],
+    ...UNMAPPED_REQUIRED_COLUMNS_BY_ROLE[LOCALIDADES_MDM_TABLE_ROLE.FINAL],
+  ]),
+];
 
 export class RequestInvalidError extends Error {
   override readonly name = "RequestInvalidError";
@@ -62,7 +72,9 @@ const COLUMNS_BY_ROLE: Readonly<Record<string, readonly string[]>> = {
   ...UNIT_REQUIRED_COLUMNS_BY_ROLE,
   ...EJES_REQUIRED_COLUMNS_BY_ROLE,
   ...CENTROS_REQUIRED_COLUMNS_BY_ROLE,
-  ...LOCALIDADES_MDM_REQUIRED_COLUMNS_BY_ROLE,
+  ...UNMAPPED_REQUIRED_COLUMNS_BY_ROLE,
+  ...CATALOG_REQUIRED_COLUMNS_BY_ROLE,
+  [LOCALIDADES_MDM_TABLE_ROLE.FINAL]: LOCALIDADES_FINAL_COLUMNS,
 };
 const ROLE_NAMES: readonly string[] = Object.keys(COLUMNS_BY_ROLE);
 const CLEAR_MODES: readonly string[] = Object.values(CLEAR_MODE);

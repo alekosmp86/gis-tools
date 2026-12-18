@@ -1,4 +1,4 @@
-import { ChartColumn, ClipboardCheck, FileSpreadsheet, Plug, Table2 } from "lucide-react";
+import { ChartColumn, ClipboardCheck, FileSpreadsheet, Table2 } from "lucide-react";
 import type { WizardStepDef } from "@/ui-kit/types/ui";
 import { LOCALIDADES_MDM_STAGE, type LocalidadesMdmStage } from "../../jobs/localidades-mdm/constants";
 import {
@@ -18,16 +18,10 @@ interface StepDef {
 
 const TABLES_SUBTITLE: Record<LocalidadesMdmStage, string> = {
   [LOCALIDADES_MDM_STAGE.CATALOG]: "La tabla de staging y la tabla final de localidades, con su esquema.",
-  [LOCALIDADES_MDM_STAGE.UNMAPPED]: "La tabla sin mapeo, la tabla final, las dos vistas de geometría y las fuentes de geometría.",
+  [LOCALIDADES_MDM_STAGE.UNMAPPED]: "La tabla final de localidades, las unidades territoriales (INE) y la vista final.",
 };
 
 const STEP_DEFS: Record<LocalidadesMdmStep, StepDef> = {
-  [LocalidadesMdmStep.CONNECTION]: {
-    step: LocalidadesMdmStep.CONNECTION,
-    title: LOCALIDADES_TITLES.connection,
-    subtitle: "Etapa, servidor, base de datos y usuario. La contraseña no se guarda en el perfil.",
-    icon: Plug,
-  },
   [LocalidadesMdmStep.FILES]: {
     step: LocalidadesMdmStep.FILES,
     title: LOCALIDADES_TITLES.files,
@@ -60,7 +54,7 @@ export const localidadesMdmStepIdOf = (step: LocalidadesMdmStep, stage: Localida
   stepIdsOf(stage).indexOf(step) + 1;
 
 export const localidadesMdmStepOfId = (id: number, stage: LocalidadesMdmStage): LocalidadesMdmStep =>
-  stepIdsOf(stage)[id - 1] ?? LocalidadesMdmStep.CONNECTION;
+  stepIdsOf(stage)[id - 1] ?? stepOrderOf(stage)[0];
 
 const subtitleOf = (step: LocalidadesMdmStep, stage: LocalidadesMdmStage): string =>
   step === LocalidadesMdmStep.TABLES ? TABLES_SUBTITLE[stage] : STEP_DEFS[step].subtitle;

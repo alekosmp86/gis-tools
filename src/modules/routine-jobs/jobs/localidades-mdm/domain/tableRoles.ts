@@ -1,10 +1,6 @@
 import { buildQualifiedTableLabel, resolveSchemaName } from "@/core/services/sqlStatements";
 import { buildRefreshMaterializedViewStatement } from "../../shared/refreshSuggestion";
-import {
-  LOCALIDADES_CATALOG_REFRESH_VIEWS,
-  LOCALIDADES_UNMAPPED_REFRESH_ROLES,
-  type LocalidadesMdmTableRole,
-} from "../constants";
+import { LOCALIDADES_FINAL_VIEW, LOCALIDADES_MDM_TABLE_ROLE, type LocalidadesMdmTableRole } from "../constants";
 import type { LocalidadesMdmTableRef, UnmappedTables } from "../types";
 
 export function labelOfLocalidadesTable<Role extends string>(
@@ -30,10 +26,13 @@ export function assertDistinctLocalidadesTables(params: {
   }
 }
 
-export const catalogRefreshStatements = (): string[] =>
-  LOCALIDADES_CATALOG_REFRESH_VIEWS.map((view) => buildRefreshMaterializedViewStatement(view.schema, view.view));
+export const catalogRefreshStatements = (): string[] => [
+  buildRefreshMaterializedViewStatement(LOCALIDADES_FINAL_VIEW.schema, LOCALIDADES_FINAL_VIEW.view),
+];
 
-export const unmappedRefreshStatements = (tables: UnmappedTables): string[] =>
-  LOCALIDADES_UNMAPPED_REFRESH_ROLES.map((role) =>
-    buildRefreshMaterializedViewStatement(tables[role].schema, tables[role].table)
-  );
+export const unmappedRefreshStatements = (tables: UnmappedTables): string[] => [
+  buildRefreshMaterializedViewStatement(
+    tables[LOCALIDADES_MDM_TABLE_ROLE.VIEW_FULL].schema,
+    tables[LOCALIDADES_MDM_TABLE_ROLE.VIEW_FULL].table
+  ),
+];

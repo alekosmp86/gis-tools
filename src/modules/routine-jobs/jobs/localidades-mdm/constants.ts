@@ -8,12 +8,7 @@ export type LocalidadesMdmStage = (typeof LOCALIDADES_MDM_STAGE)[keyof typeof LO
 export const LOCALIDADES_MDM_TABLE_ROLE = {
   STAGING: "localidades-mdm-staging",
   FINAL: "localidades-mdm-final",
-  SIN_MAPEO: "localidades-mdm-sin-mapeo",
-  VIEW_OFICIAL: "localidades-mdm-view-oficial",
-  VIEW_NO_OFICIAL: "localidades-mdm-view-no-oficial",
   UNIDADES: "localidades-mdm-unidades",
-  CORREO: "localidades-mdm-correo",
-  VIEW_UNIFICADA: "localidades-mdm-view-unificada",
   VIEW_FULL: "localidades-mdm-view-full",
 } as const;
 
@@ -25,16 +20,21 @@ export type CatalogTableRole = (typeof CATALOG_TABLE_ROLES)[number];
 
 export const UNMAPPED_TABLE_ROLES = [
   LOCALIDADES_MDM_TABLE_ROLE.FINAL,
-  LOCALIDADES_MDM_TABLE_ROLE.SIN_MAPEO,
-  LOCALIDADES_MDM_TABLE_ROLE.VIEW_OFICIAL,
-  LOCALIDADES_MDM_TABLE_ROLE.VIEW_NO_OFICIAL,
   LOCALIDADES_MDM_TABLE_ROLE.UNIDADES,
-  LOCALIDADES_MDM_TABLE_ROLE.CORREO,
-  LOCALIDADES_MDM_TABLE_ROLE.VIEW_UNIFICADA,
   LOCALIDADES_MDM_TABLE_ROLE.VIEW_FULL,
 ] as const;
 
 export type UnmappedTableRole = (typeof UNMAPPED_TABLE_ROLES)[number];
+
+/** Roles of the stage Geometrías before it used one table or the extended final table: a request that carries them is refused. */
+export const RETIRED_UNMAPPED_TABLE_ROLES: readonly string[] = [
+  "localidades-mdm-geometria",
+  "localidades-mdm-correo",
+  "localidades-mdm-sin-mapeo",
+  "localidades-mdm-view-oficial",
+  "localidades-mdm-view-no-oficial",
+  "localidades-mdm-view-unificada",
+];
 
 export const TABLE_ROLES_BY_STAGE: Record<LocalidadesMdmStage, readonly LocalidadesMdmTableRole[]> = {
   [LOCALIDADES_MDM_STAGE.CATALOG]: CATALOG_TABLE_ROLES,
@@ -54,16 +54,20 @@ export const LOCALIDAD_COLUMN = {
   SYSTEM_CODE_TINCO: "system_code_tinco",
   DATE_ALTA: "date_alta",
   DATE_UPDATE: "date_update",
+  DATE_UPDATE_GEOMETRIA: "date_update_geometria",
   ID: "locality_mdm_id",
-  CODIGO_CNV: "localidad_codigo_cnv",
-  FUENTE_GEOMETRIA: "fuente_geometria",
-  GEOMETRY: "geometry",
-  UT_ISO_CODE: "ut_iso_code",
-  TUT_NAME: "tut_name",
-  FT_NAME: "ft_name",
-  CODLOC_COR: "codloc_cor",
+  OFICIAL: "oficial",
   FUENTE: "fuente",
-  THE_GEOM: "the_geom",
+  CODIGO_FUENTE: "codigo_fuente",
+  NOMBRE_FUENTE: "nombre_fuente",
+  FUENTE_REF: "fuente_ref",
+  ORIGEN: "origen",
+  GEOMETRY: "geometry",
+  UT_ID: "ut_id",
+  UT_ISO_CODE: "ut_iso_code",
+  UT_NAME: "ut_name",
+  TUT_NAME: "tut_name",
+  VMCP_CODE_DPTO: "vmcp_code_dpto",
 } as const;
 
 export const LOCALIDAD_DATA_COLUMNS = [
@@ -94,6 +98,27 @@ export const LOCALIDAD_FINAL_WRITTEN_COLUMNS: readonly string[] = [
   ...LOCALIDAD_DATA_COLUMNS,
   LOCALIDAD_COLUMN.DATE_ALTA,
   LOCALIDAD_COLUMN.DATE_UPDATE,
+];
+
+/** LG-1: how a row got its shape. Picker choices (and later shapefile rows) are manual; the rule rows are automatico. */
+export const ORIGEN_VALUE = {
+  AUTOMATICO: "automatico",
+  MANUAL: "manual",
+} as const;
+
+/**
+ * The shape columns of locality_mdm that stage Geometrías writes and reverts, in the order the SQL sets them. Nothing else of the
+ * table is written by this stage.
+ */
+export const SHAPE_COLUMNS: readonly string[] = [
+  LOCALIDAD_COLUMN.OFICIAL,
+  LOCALIDAD_COLUMN.FUENTE,
+  LOCALIDAD_COLUMN.CODIGO_FUENTE,
+  LOCALIDAD_COLUMN.NOMBRE_FUENTE,
+  LOCALIDAD_COLUMN.FUENTE_REF,
+  LOCALIDAD_COLUMN.GEOMETRY,
+  LOCALIDAD_COLUMN.DATE_UPDATE_GEOMETRIA,
+  LOCALIDAD_COLUMN.ORIGEN,
 ];
 
 const LOCALIDAD_SYSTEM = {
@@ -134,75 +159,89 @@ export const LOCALIDAD_ISO_CODE_LENGTH = 2;
 
 export const TERRITORIAL_UNIT_LOCALITY_NAME = "LOCALIDAD CENSAL";
 
+export const TERRITORIAL_UNIT_CATASTRAL_NAME = "LOCALIDAD CATASTRAL";
+
+/** The fuente of a shape taken from an INE territorial unit. */
+export const INE_FUENTE = "INE";
+
 export const UNMAPPED_LIST_KEY = {
-  NEW: "newUnmapped",
-  IN_VIEWS: "inViews",
-  NOT_IN_FINAL: "notInFinal",
-  GEOMETRY_INE: "geometryIne",
-  GEOMETRY_CORREO: "geometryCorreo",
-  GEOMETRY_NONE: "geometryNone",
-  WITHOUT_CODE: "withoutCode",
+  NEW_OFFICIAL: "newOfficial",
+  CHANGED_OFFICIAL: "changedOfficial",
+  REPLACED: "replaced",
+  WITHOUT_SHAPE: "withoutShape",
+  FILL_INE: "fillIne",
+  NO_SOURCE: "noSource",
 } as const;
 
 export type UnmappedListKey = (typeof UNMAPPED_LIST_KEY)[keyof typeof UNMAPPED_LIST_KEY];
 
 export const SOURCE_COLUMN = {
-  UT_ID: "ut_id",
-  CORREO_ID: "id",
+  INE_DEPARTMENT: "vmcp_name_dpto",
 } as const;
 
-const VIEW_REQUIRED_COLUMNS: readonly string[] = [LOCALIDAD_COLUMN.CODE];
+export const CANDIDATE_SOURCE = {
+  INE: "ine",
+} as const;
+
+export type CandidateSource = (typeof CANDIDATE_SOURCE)[keyof typeof CANDIDATE_SOURCE];
+
+const CATALOG_STAGING_REQUIRED_COLUMNS: readonly string[] = LOCALIDAD_DATA_COLUMNS;
+
+const CATALOG_FINAL_REQUIRED_COLUMNS: readonly string[] = [...LOCALIDAD_FINAL_WRITTEN_COLUMNS, LOCALIDAD_COLUMN.ID];
+
+export const CATALOG_REQUIRED_COLUMNS_BY_ROLE: Record<CatalogTableRole, readonly string[]> = {
+  [LOCALIDADES_MDM_TABLE_ROLE.STAGING]: CATALOG_STAGING_REQUIRED_COLUMNS,
+  [LOCALIDADES_MDM_TABLE_ROLE.FINAL]: CATALOG_FINAL_REQUIRED_COLUMNS,
+};
+
+const UNMAPPED_FINAL_REQUIRED_COLUMNS: readonly string[] = [
+  LOCALIDAD_COLUMN.CODE,
+  LOCALIDAD_COLUMN.NAME,
+  LOCALIDAD_COLUMN.ISO_CODE,
+  LOCALIDAD_COLUMN.NAME_ALIAS,
+  LOCALIDAD_COLUMN.SYSTEM_TLK,
+  LOCALIDAD_COLUMN.SYSTEM_CODE_TLK,
+  ...SHAPE_COLUMNS,
+];
 
 const UNIDADES_REQUIRED_COLUMNS: readonly string[] = [
+  LOCALIDAD_COLUMN.UT_ID,
   LOCALIDAD_COLUMN.UT_ISO_CODE,
+  LOCALIDAD_COLUMN.UT_NAME,
   LOCALIDAD_COLUMN.TUT_NAME,
-  LOCALIDAD_COLUMN.FT_NAME,
-  SOURCE_COLUMN.UT_ID,
+  LOCALIDAD_COLUMN.VMCP_CODE_DPTO,
   LOCALIDAD_COLUMN.GEOMETRY,
 ];
 
-const CORREO_REQUIRED_COLUMNS: readonly string[] = [
-  SOURCE_COLUMN.CORREO_ID,
-  LOCALIDAD_COLUMN.CODLOC_COR,
-  LOCALIDAD_COLUMN.FUENTE,
-  LOCALIDAD_COLUMN.THE_GEOM,
-];
-
-const SIN_MAPEO_REQUIRED_COLUMNS: readonly string[] = [
-  LOCALIDAD_COLUMN.ID,
-  ...LOCALIDAD_FINAL_WRITTEN_COLUMNS,
-  LOCALIDAD_COLUMN.CODIGO_CNV,
-  LOCALIDAD_COLUMN.FUENTE_GEOMETRIA,
-  LOCALIDAD_COLUMN.GEOMETRY,
-];
-
-export const LOCALIDADES_MDM_REQUIRED_COLUMNS_BY_ROLE: Record<LocalidadesMdmTableRole, readonly string[]> = {
-  [LOCALIDADES_MDM_TABLE_ROLE.STAGING]: LOCALIDAD_DATA_COLUMNS,
-  [LOCALIDADES_MDM_TABLE_ROLE.FINAL]: [...LOCALIDAD_FINAL_WRITTEN_COLUMNS, LOCALIDAD_COLUMN.ID],
-  [LOCALIDADES_MDM_TABLE_ROLE.SIN_MAPEO]: SIN_MAPEO_REQUIRED_COLUMNS,
-  [LOCALIDADES_MDM_TABLE_ROLE.VIEW_OFICIAL]: VIEW_REQUIRED_COLUMNS,
-  [LOCALIDADES_MDM_TABLE_ROLE.VIEW_NO_OFICIAL]: VIEW_REQUIRED_COLUMNS,
+export const UNMAPPED_REQUIRED_COLUMNS_BY_ROLE: Record<UnmappedTableRole, readonly string[]> = {
+  [LOCALIDADES_MDM_TABLE_ROLE.FINAL]: UNMAPPED_FINAL_REQUIRED_COLUMNS,
   [LOCALIDADES_MDM_TABLE_ROLE.UNIDADES]: UNIDADES_REQUIRED_COLUMNS,
-  [LOCALIDADES_MDM_TABLE_ROLE.CORREO]: CORREO_REQUIRED_COLUMNS,
-  [LOCALIDADES_MDM_TABLE_ROLE.VIEW_UNIFICADA]: [LOCALIDAD_COLUMN.CODE],
   [LOCALIDADES_MDM_TABLE_ROLE.VIEW_FULL]: [LOCALIDAD_COLUMN.CODE],
 };
+
+/** The place names and departments the picker shows, on top of the role's own columns. */
+const CANDIDATE_COLUMNS_BY_ROLE: Partial<Record<UnmappedTableRole, readonly string[]>> = {
+  [LOCALIDADES_MDM_TABLE_ROLE.UNIDADES]: [SOURCE_COLUMN.INE_DEPARTMENT],
+};
+
+/** The columns a stage-2 role must have: its own, plus the candidate columns when the picker reads. */
+export function unmappedRequiredColumnsOf(role: UnmappedTableRole, candidates: boolean): readonly string[] {
+  return candidates
+    ? [...new Set([...UNMAPPED_REQUIRED_COLUMNS_BY_ROLE[role], ...(CANDIDATE_COLUMNS_BY_ROLE[role] ?? [])])]
+    : UNMAPPED_REQUIRED_COLUMNS_BY_ROLE[role];
+}
 
 export const LOCALIDADES_DEFAULT_TABLES: Record<LocalidadesMdmTableRole, { schema: string; table: string }> = {
   [LOCALIDADES_MDM_TABLE_ROLE.STAGING]: { schema: "bdj_carto", table: "antel_locality_mdm" },
   [LOCALIDADES_MDM_TABLE_ROLE.FINAL]: { schema: "carto", table: "locality_mdm" },
-  [LOCALIDADES_MDM_TABLE_ROLE.SIN_MAPEO]: { schema: "bdj_carto", table: "locality_mdm_sin_mapeo" },
-  [LOCALIDADES_MDM_TABLE_ROLE.VIEW_OFICIAL]: { schema: "bdj_carto", table: "mv_localidad_mdm_con_geometria_full" },
-  [LOCALIDADES_MDM_TABLE_ROLE.VIEW_NO_OFICIAL]: { schema: "bdj_carto", table: "mv_localidad_mdm_con_geometria_no_oficial" },
   [LOCALIDADES_MDM_TABLE_ROLE.UNIDADES]: { schema: "carto", table: "mv_territorial_unit_full" },
-  [LOCALIDADES_MDM_TABLE_ROLE.CORREO]: { schema: "bdj_carto", table: "correo_localidades_no_oficial" },
-  [LOCALIDADES_MDM_TABLE_ROLE.VIEW_UNIFICADA]: { schema: "bdj_carto", table: "mv_locality_mdm_unificada" },
   [LOCALIDADES_MDM_TABLE_ROLE.VIEW_FULL]: { schema: "carto", table: "mv_locality_mdm_full" },
 };
 
 export const LOCALIDADES_STAGING_PRIVILEGES: readonly string[] = ["SELECT", "INSERT", "DELETE"];
 
-export const LOCALIDADES_SIN_MAPEO_PRIVILEGES: readonly string[] = ["SELECT", "INSERT", "UPDATE"];
+/** Stage Geometrías writes the shape columns only: UPDATE on each of them, checked per column. */
+export const LOCALIDADES_SHAPE_UPDATE_PRIVILEGE = "UPDATE";
 
 export const LOCALIDADES_REVERT_LABEL = "localidades-mdm";
 
@@ -210,7 +249,7 @@ export const LOCALIDADES_CONFIRM_REQUIRED_MESSAGE =
   "Confirme la carga de localidades MDM: la tabla de staging se reemplaza y la tabla final recibe las altas y los cambios. Sin confirmación solo se permite el análisis.";
 
 export const LOCALIDADES_UNMAPPED_CONFIRM_REQUIRED_MESSAGE =
-  "Confirme la carga de localidades sin mapeo: la tabla sin mapeo recibe las localidades nuevas y las geometrías que faltan. Sin confirmación solo se permite el análisis.";
+  "Confirme la carga de geometrías: la tabla de localidades MDM recibe las formas y sus fuentes. Sin confirmación solo se permite el análisis.";
 
 export const LOCALIDADES_STEP = {
   VALIDATE: "Validar tablas y columnas",
@@ -223,27 +262,16 @@ export const LOCALIDADES_STEP = {
   UPDATE: "Actualizar las localidades cambiadas",
   ANALYZE: "Actualizar estadísticas (ANALYZE)",
   COMMIT: "Confirmar cambios",
-  LOCK_SIN_MAPEO: "Bloquear la tabla sin mapeo",
-  CLASSIFY: "Clasificar con las vistas y las fuentes",
-  INSERT_SIN_MAPEO: "Insertar las localidades sin mapeo",
+  LOCK_GEOMETRIA: "Bloquear la tabla de localidades MDM",
+  CLASSIFY: "Clasificar con la fuente oficial",
+  UPDATE_GEOMETRIA: "Escribir las formas de las localidades",
+  APPLY_CHOICES: "Aplicar los códigos elegidos",
   FILL_INE: "Completar geometría desde unidades territoriales (INE)",
-  FILL_CORREO: "Completar geometría desde Correo",
 } as const;
 
 export const LOCALIDADES_COMMIT_UNKNOWN_WARNING =
   "No se pudo confirmar el COMMIT: verifique la tabla final de localidades MDM antes de reintentar.";
 
-export const LOCALIDADES_CATALOG_REFRESH_VIEWS: ReadonlyArray<{ schema: string; view: string }> = [
-  { schema: "bdj_carto", view: "mv_localidad_mdm_con_geometria_full" },
-  { schema: "bdj_carto", view: "mv_localidad_mdm_con_geometria_no_oficial" },
-];
+export const LOCALIDADES_FINAL_VIEW = { schema: "carto", view: "mv_locality_mdm_full" } as const;
 
-export const LOCALIDADES_UNMAPPED_LOCK_ROLES: readonly UnmappedTableRole[] = [
-  LOCALIDADES_MDM_TABLE_ROLE.SIN_MAPEO,
-  LOCALIDADES_MDM_TABLE_ROLE.FINAL,
-];
-
-export const LOCALIDADES_UNMAPPED_REFRESH_ROLES: readonly UnmappedTableRole[] = [
-  LOCALIDADES_MDM_TABLE_ROLE.VIEW_UNIFICADA,
-  LOCALIDADES_MDM_TABLE_ROLE.VIEW_FULL,
-];
+export const LOCALIDADES_UNMAPPED_LOCK_ROLES: readonly UnmappedTableRole[] = [LOCALIDADES_MDM_TABLE_ROLE.FINAL];

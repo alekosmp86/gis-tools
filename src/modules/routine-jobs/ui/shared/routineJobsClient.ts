@@ -1,3 +1,4 @@
+import type { Geometry } from "geojson";
 import type { ResolvedColumn, TableListing } from "@/core/types/tableCatalog";
 import type { TableRole } from "../../jobs/cargar-padrones/constants";
 import type { ActualizarTableRole } from "../../jobs/actualizar-padron/constants";
@@ -7,12 +8,15 @@ import type { UnitTableRole } from "../../jobs/unidad-territorial/constants";
 import type { EjesTableRole } from "../../jobs/ejes-ide/constants";
 import type { CentrosTableRole } from "../../jobs/centros-anep/constants";
 import type { LocalidadesMdmTableRole } from "../../jobs/localidades-mdm/constants";
+import type { LocalidadCandidate, LocalidadCandidatesReply, LocalidadNameRef } from "../../jobs/localidades-mdm/types";
 import type {
   ActualizarJobStatusView,
   ActualizarStartRequest,
   CentrosAnepJobStatusView,
   CentrosAnepStartRequest,
   ClientConnection,
+  LocalidadesMdmCandidateGeometryRequest,
+  LocalidadesMdmCandidatesRequest,
   LocalidadesMdmJobStatusView,
   LocalidadesMdmStartRequest,
   PlanFtthJobStatusView,
@@ -44,6 +48,8 @@ const PLAN_FTTH_STATUS_ROUTE = `${BASE_ROUTE}/plan-ftth/status`;
 const PLAN_FTTH_KML_ROUTE = `${BASE_ROUTE}/plan-ftth/kml`;
 const LOCALIDADES_MDM_START_ROUTE = `${BASE_ROUTE}/localidades-mdm/start`;
 const LOCALIDADES_MDM_STATUS_ROUTE = `${BASE_ROUTE}/localidades-mdm/status`;
+const LOCALIDADES_MDM_CANDIDATES_ROUTE = `${BASE_ROUTE}/localidades-mdm/candidates`;
+const LOCALIDADES_MDM_CANDIDATE_GEOMETRY_ROUTE = `${BASE_ROUTE}/localidades-mdm/candidate-geometry`;
 const ACTUALIZAR_BACKUP_ROUTE = `${BASE_ROUTE}/actualizar-padron/backup`;
 const ACTUALIZAR_PENDING_CSV_ROUTE = `${BASE_ROUTE}/actualizar-padron/pending-csv`;
 const ACTUALIZAR_GEOMETRIES_ROUTE = `${BASE_ROUTE}/actualizar-padron/geometries`;
@@ -94,6 +100,8 @@ export interface RoutineJobsClient {
   readPlanFtthStatus(jobId: string): Promise<PlanFtthJobStatusView>;
   startLocalidadesMdm(request: LocalidadesMdmStartRequest): Promise<StartResult>;
   readLocalidadesMdmStatus(jobId: string): Promise<LocalidadesMdmJobStatusView>;
+  fetchLocalidadCandidates(request: LocalidadesMdmCandidatesRequest): Promise<LocalidadCandidatesReply>;
+  fetchLocalidadCandidateGeometry(request: LocalidadesMdmCandidateGeometryRequest): Promise<Geometry>;
   fetchActualizarBackup(token: string): Promise<Blob>;
   fetchPlanFtthKml(token: string): Promise<Blob>;
   fetchPendingGeometryCsv(planId: string): Promise<Blob>;
@@ -260,6 +268,14 @@ export function createRoutineJobsClient(deps: RoutineJobsClientDeps = {}): Routi
 
     readLocalidadesMdmStatus: (jobId) =>
       readJobStatus<LocalidadesMdmJobStatusView>(fetchImpl, timers, LOCALIDADES_MDM_STATUS_ROUTE, jobId),
+    async fetchLocalidadCandidates(request) {
+      const payload = await postJson(fetchImpl, LOCALIDADES_MDM_CANDIDATES_ROUTE, request);
+      return { candidates: payload.candidates as LocalidadCandidate[], eligible: payload.eligible as LocalidadNameRef[] };
+    },
+    async fetchLocalidadCandidateGeometry(request) {
+      const payload = await postJson(fetchImpl, LOCALIDADES_MDM_CANDIDATE_GEOMETRY_ROUTE, request);
+      return payload.geometry as Geometry;
+    },
 
     async fetchActualizarBackup(token) {
       const url = `${ACTUALIZAR_BACKUP_ROUTE}?token=${encodeURIComponent(token)}`;

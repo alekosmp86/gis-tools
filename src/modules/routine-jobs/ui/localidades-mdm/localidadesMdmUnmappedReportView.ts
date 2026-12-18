@@ -3,7 +3,8 @@ import {
   type UnmappedListKey,
 } from "../../jobs/localidades-mdm/constants";
 import type {
-  LocalidadNameRef,
+  AppliedLocalidadChoice,
+  GeometriaListRef,
   LocalidadesMdmUnmappedResult,
   LocalidadesUnmappedCounts,
 } from "../../jobs/localidades-mdm/types";
@@ -12,6 +13,7 @@ import type { TableRevertBackup } from "../../jobs/shared/revertBackup";
 import type { ReportBannerView, ReportKpiView, TimingItemView } from "../shared/ReportParts";
 import { listSummaryOf, outcomeBannersOf, timingsViewOf } from "../shared/reportViewParts";
 import {
+  LOCALIDADES_APPLIED_KPI,
   LOCALIDADES_DRY_RUN_BANNER,
   LOCALIDADES_UNMAPPED_DONE_BANNER,
   LOCALIDADES_UNMAPPED_UNKNOWN_BANNER,
@@ -24,32 +26,27 @@ interface UnmappedSection {
 }
 
 export const UNMAPPED_SECTIONS: readonly UnmappedSection[] = [
-  { key: UNMAPPED_LIST_KEY.NEW, title: "Localidades nuevas sin mapeo", countOf: (counts) => counts.newUnmapped },
+  { key: UNMAPPED_LIST_KEY.NEW_OFFICIAL, title: "Geometrías oficiales nuevas", countOf: (counts) => counts.newOfficial },
   {
-    key: UNMAPPED_LIST_KEY.IN_VIEWS,
-    title: "Ya tienen código en una vista (bloquean la carga)",
-    countOf: (counts) => counts.inViews,
+    key: UNMAPPED_LIST_KEY.CHANGED_OFFICIAL,
+    title: "Geometrías oficiales cambiadas",
+    countOf: (counts) => counts.changedOfficial,
   },
   {
-    key: UNMAPPED_LIST_KEY.NOT_IN_FINAL,
-    title: "Sin mapeo y fuera de la tabla final (se mantienen)",
-    countOf: (counts) => counts.notInFinal,
-  },
-  { key: UNMAPPED_LIST_KEY.GEOMETRY_INE, title: "Geometría que completaría INE", countOf: (counts) => counts.geometryIne },
-  {
-    key: UNMAPPED_LIST_KEY.GEOMETRY_CORREO,
-    title: "Geometría que completaría Correo",
-    countOf: (counts) => counts.geometryCorreo,
+    key: UNMAPPED_LIST_KEY.REPLACED,
+    title: "Reemplazadas por una geometría oficial",
+    countOf: (counts) => counts.replaced,
   },
   {
-    key: UNMAPPED_LIST_KEY.GEOMETRY_NONE,
-    title: "Con localidad_codigo_cnv y sin geometría en INE ni Correo",
-    countOf: (counts) => counts.geometryNone,
+    key: UNMAPPED_LIST_KEY.WITHOUT_SHAPE,
+    title: "Sin geometría y sin código (hay que elegirla)",
+    countOf: (counts) => counts.withoutShape,
   },
+  { key: UNMAPPED_LIST_KEY.FILL_INE, title: "Con código sin geometría: se completa desde INE", countOf: (counts) => counts.fillIne },
   {
-    key: UNMAPPED_LIST_KEY.WITHOUT_CODE,
-    title: "Sin geometría y sin localidad_codigo_cnv (hay que elegir el código)",
-    countOf: (counts) => counts.withoutCode,
+    key: UNMAPPED_LIST_KEY.NO_SOURCE,
+    title: "Con código y sin geometría en ninguna fuente",
+    countOf: (counts) => counts.noSource,
   },
 ];
 
@@ -57,13 +54,14 @@ interface UnmappedSectionView {
   key: UnmappedListKey;
   title: string;
   summary: string;
-  rows: LocalidadNameRef[];
+  rows: GeometriaListRef[];
 }
 
 export interface LocalidadesUnmappedReportView {
   banners: ReportBannerView[];
   kpis: ReportKpiView[];
   sections: UnmappedSectionView[];
+  appliedChoices: AppliedLocalidadChoice[];
   blockers: string[];
   privilegeInfo: string[];
   revertBackup: TableRevertBackup | null;
@@ -73,20 +71,20 @@ export interface LocalidadesUnmappedReportView {
 }
 
 const analysisKpisOf = (counts: LocalidadesUnmappedCounts): ReportKpiView[] => [
-  { label: "Filas de la tabla sin mapeo", value: counts.sinMapeoRows },
-  { label: "Localidades nuevas sin mapeo", value: counts.newUnmapped },
-  { label: "Ya en una vista (bloquean la carga)", value: counts.inViews },
-  { label: "Fuera de la tabla final (se mantienen)", value: counts.notInFinal },
-  { label: "Geometría que completaría INE", value: counts.geometryIne },
-  { label: "Geometría que completaría Correo", value: counts.geometryCorreo },
-  { label: "Sin fuente de geometría", value: counts.geometryNone },
-  { label: "Sin código ni geometría", value: counts.withoutCode },
+  { label: "Localidades MDM (final)", value: counts.finalRows },
+  { label: "Geometrías oficiales nuevas", value: counts.newOfficial },
+  { label: "Oficiales cambiadas", value: counts.changedOfficial },
+  { label: "Reemplazadas por oficial", value: counts.replaced },
+  { label: "Sin geometría y sin código", value: counts.withoutShape },
+  { label: "Con código que completaría INE", value: counts.fillIne },
+  { label: "Con código sin fuente", value: counts.noSource },
+  { label: "Filas sin geometría en la tabla", value: counts.rowsWithoutShape },
 ];
 
 const loadKpisOf = (counts: LocalidadesUnmappedCounts): ReportKpiView[] => [
-  { label: "Localidades insertadas en sin mapeo", value: counts.inserted },
+  { label: "Filas de localidades actualizadas", value: counts.updated },
+  { label: LOCALIDADES_APPLIED_KPI, value: counts.choicesApplied },
   { label: "Geometrías completadas desde INE", value: counts.filledIne },
-  { label: "Geometrías completadas desde Correo", value: counts.filledCorreo },
 ];
 
 const sectionsOf = (result: LocalidadesMdmUnmappedResult): UnmappedSectionView[] =>
@@ -113,6 +111,7 @@ export function buildLocalidadesUnmappedReportView(result: LocalidadesMdmUnmappe
     ),
     kpis: [...analysisKpisOf(result.counts), ...(result.dryRun ? [] : loadKpisOf(result.counts))],
     sections: sectionsOf(result),
+    appliedChoices: result.choicesApplied,
     blockers: result.blockers,
     privilegeInfo: result.privilegeInfo,
     revertBackup: result.revertBackup ?? null,

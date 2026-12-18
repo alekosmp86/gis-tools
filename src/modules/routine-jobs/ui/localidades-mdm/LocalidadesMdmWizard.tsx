@@ -1,12 +1,18 @@
 "use client";
 
 import React, { useReducer, useState, useSyncExternalStore } from "react";
+import type { Geometry } from "geojson";
 import type { ResolvedColumn } from "@/core/types/tableCatalog";
 import type { SafeDbConfig } from "@/core/types/db";
 import { WizardOrchestrator } from "@/ui-kit/components/WizardOrchestrator";
 import type { WizardStepDef } from "@/ui-kit/types/ui";
-import { TABLE_ROLES_BY_STAGE, type LocalidadesMdmStage, type LocalidadesMdmTableRole } from "../../jobs/localidades-mdm/constants";
-import { connectionFieldInvalidatesCatalog, type ConnectionField } from "../shared/wizardConnection";
+import {
+  LOCALIDADES_MDM_STAGE,
+  TABLE_ROLES_BY_STAGE,
+  type LocalidadesMdmStage,
+  type LocalidadesMdmTableRole,
+} from "../../jobs/localidades-mdm/constants";
+import { connectionBlockingReason, connectionFieldInvalidatesCatalog, type ConnectionField } from "../shared/wizardConnection";
 import {
   getLocalidadesMdmRunStore,
   type LocalidadesMdmRunSnapshot,
@@ -19,13 +25,13 @@ import { createRoutineJobsClient } from "../shared/routineJobsClient";
 import { useCatalogLoader } from "../shared/useCatalogLoader";
 import { useConnectionProfiles } from "../shared/useConnectionProfiles";
 import { useElapsedTick } from "../shared/useElapsedTick";
-import { ConnectionStep } from "../shared/steps/ConnectionStep";
 import {
   blockingReason,
+  candidatesRequestOf,
   canAnalyzeNow,
   canLoadNow,
   excludedLocalidadesTablesOf,
-  initialLocalidadesMdmWizardStateFor,
+  isChoosingStep,
   localidadesMdmWizardReducer,
   LocalidadesMdmStep,
   runBlockedReason,
@@ -35,7 +41,15 @@ import {
   type LocalidadesMdmWizardAction,
   type LocalidadesMdmWizardState,
   type SourceKey,
+  shapeAnalysisCurrent,
+  initialLocalidadesMdmWizardStateFor,
 } from "./localidadesMdmWizardState";
+import { LocalidadChoicesSection } from "./choices/LocalidadChoicesSection";
+import { ShapefileSection } from "./shapes/ShapefileSection";
+import { SHAPE_MATCH_CLASS, type ShapeMatch } from "../../jobs/localidades-mdm/domain/shapeMatch";
+
+import type { CandidateRef } from "./choices/LocalidadCandidateMapModal";
+import { useLocalidadCandidates, type LocalidadCandidatesState } from "./choices/useLocalidadCandidates";
 import { buildLocalidadesMdmWizardSteps, localidadesMdmStepIdOf, localidadesMdmStepOfId } from "./localidadesMdmWizardSteps";
 import { LOCALIDADES_FILE_TYPE_MESSAGE, LOCALIDADES_READ_FAILED_MESSAGE } from "./localidadesMdmTexts";
 import { readSpreadsheetMatrix } from "./readSpreadsheet";
@@ -43,7 +57,8 @@ import { isSpreadsheetFileName, sourceProblemOf, spreadsheetRowsOf } from "./spr
 import { LocalidadesMdmFilesStep } from "./steps/LocalidadesMdmFilesStep";
 import { LocalidadesMdmResultStep } from "./steps/LocalidadesMdmResultStep";
 import { LocalidadesMdmReviewStep } from "./steps/LocalidadesMdmReviewStep";
-import { LocalidadesMdmStageField } from "./steps/LocalidadesMdmStageField";
+import { StageHeader, StageList } from "./StageList";
+import { ConnectionScreen } from "./ConnectionScreen";
 import { LocalidadesMdmTablesStep } from "./steps/LocalidadesMdmTablesStep";
 
 const IDLE_SNAPSHOT: LocalidadesMdmRunSnapshot = { phase: RunPhase.IDLE };
@@ -59,10 +74,13 @@ const FIRST_STEP_ID = 1;
 
 export const LocalidadesMdmWizard: React.FC = () => {
   const [runStore] = useState<LocalidadesMdmRunStore>(getLocalidadesMdmRunStore);
-  const [state, dispatch] = useReducer(localidadesMdmWizardReducer, runStore, (store: LocalidadesMdmRunStore) =>
+  const [state, dispatch] = useReducer(localidadesMdmWizardReducer, runStore, (store) =>
     initialLocalidadesMdmWizardStateFor(store.getSnapshot())
   );
+  const [candidateEpoch, setCandidateEpoch] = useState(0);
   const snapshot = useSyncExternalStore(runStore.subscribe, runStore.getSnapshot, getIdleSnapshot);
+  const loadedJobId = snapshot.phase === RunPhase.DONE && snapshot.plan?.dryRun === false ? (snapshot.jobId ?? "") : "";
+  const candidateEpochKey = `${candidateEpoch}|${loadedJobId}`;
   const {
     profiles,
     activeProfileId,
@@ -75,6 +93,14 @@ export const LocalidadesMdmWizard: React.FC = () => {
   const nowMs = useElapsedTick(isRunActive);
   const { connection } = state;
   const { loadTables, reset: resetCatalog, catalogErrorFor } = useCatalogLoader(client, connection);
+  const hasPassword = state.connection.password !== "";
+  const candidates = useLocalidadCandidates(
+    client,
+    isChoosingStep(state) && hasPassword ? candidatesRequestOf(state) : null,
+    candidateEpochKey
+  );
+  const fetchGeometry = (candidate: CandidateRef): Promise<Geometry> =>
+    client.fetchLocalidadCandidateGeometry({ ...candidatesRequestOf(state), source: candidate.source, id: candidate.id });
 
   const checkColumns = (role: LocalidadesMdmTableRole, schema: string, table: string): Promise<ResolvedColumn[]> =>
     client.listColumns(trimConnection(connection), schema, table, role);
@@ -113,13 +139,32 @@ export const LocalidadesMdmWizard: React.FC = () => {
   };
 
   const startRun = (request: LocalidadesMdmStartRequest) => {
+    if (!request.dryRun) dispatch({ type: "choicesCleared" });
     void runStore.start(request);
     dispatch({ type: "runStarted" });
   };
 
-  const newRun = () => {
+  /** LG-21: the result of a finished run stays with its stage; another stage starts with none on screen. A run in progress is never reset. */
+  const openStage = (stage: LocalidadesMdmStage) => {
+    if (state.runStage !== stage && !isRunActive) runStore.reset();
+    dispatch({ type: "stageOpened", stage });
+  };
+
+  const closeStage = () => dispatch({ type: "stageClosed" });
+
+  const changeConnection = () => {
+    if (isRunActive) return;
     runStore.reset();
     resetCatalog();
+    setCandidateEpoch((epoch) => epoch + 1);
+    dispatch({ type: "connectionReset" });
+  };
+
+  const newRun = () => {
+    if (isRunActive) return;
+    runStore.reset();
+    resetCatalog();
+    setCandidateEpoch((epoch) => epoch + 1);
     dispatch({ type: "reset" });
   };
 
@@ -130,13 +175,14 @@ export const LocalidadesMdmWizard: React.FC = () => {
     nowMs,
     onFieldChange: changeConnectionField,
     onSelectProfile: selectProfile,
-    onStageChange: (stage: LocalidadesMdmStage) => dispatch({ type: "stageChanged", stage }),
     onSaveProfile: (name: string) => saveConnectionProfile(name, connection),
     onDeleteProfile: deleteProfile,
     onChooseFile: chooseFile,
     checkColumns,
     loadTables,
     catalogError,
+    candidates,
+    fetchGeometry,
     dispatch,
     startRun,
     newRun,
@@ -154,12 +200,38 @@ export const LocalidadesMdmWizard: React.FC = () => {
     onBack: def.id > FIRST_STEP_ID && def.id <= reviewId ? () => dispatch({ type: "back" }) : undefined,
   }));
 
+  if (!state.opened) {
+    return state.connected ? (
+      <StageList
+        connection={state.connection}
+        runningStage={isRunActive ? state.runStage : null}
+        onOpen={openStage}
+        onChangeConnection={changeConnection}
+      />
+    ) : (
+      <ConnectionScreen
+        connection={state.connection}
+        profiles={profiles}
+        activeProfileId={activeProfileId}
+        blockingReason={connectionBlockingReason(state.connection)}
+        onFieldChange={changeConnectionField}
+        onSelectProfile={selectProfile}
+        onSaveProfile={(name: string) => saveConnectionProfile(name, connection)}
+        onDeleteProfile={deleteProfile}
+        onContinue={() => dispatch({ type: "connectionConfirmed" })}
+      />
+    );
+  }
+
   return (
-    <WizardOrchestrator
-      steps={steps}
-      currentStep={currentId}
-      onStepClick={(id) => dispatch({ type: "goTo", step: localidadesMdmStepOfId(id, state.stage) })}
-    />
+    <>
+      <StageHeader stage={state.stage} busy={isRunActive} onBack={closeStage} />
+      <WizardOrchestrator
+        steps={steps}
+        currentStep={currentId}
+        onStepClick={(id) => dispatch({ type: "goTo", step: localidadesMdmStepOfId(id, state.stage) })}
+      />
+    </>
   );
 };
 
@@ -170,36 +242,33 @@ interface StepContext {
   nowMs: number;
   onFieldChange: (field: ConnectionField, value: string) => void;
   onSelectProfile: (profileId: string) => void;
-  onStageChange: (stage: LocalidadesMdmStage) => void;
   onSaveProfile: (name: string) => void;
   onDeleteProfile: (profileId: string) => void;
   onChooseFile: (key: SourceKey, file: File) => void;
   checkColumns: (role: LocalidadesMdmTableRole, schema: string, table: string) => Promise<ResolvedColumn[]>;
   loadTables: Parameters<typeof LocalidadesMdmTablesStep>[0]["loadTables"];
   catalogError: string | null;
+  candidates: LocalidadCandidatesState;
+  fetchGeometry: (candidate: CandidateRef) => Promise<Geometry>;
   dispatch: React.Dispatch<LocalidadesMdmWizardAction>;
   startRun: (request: LocalidadesMdmStartRequest) => void;
   newRun: () => void;
   isRunActive: boolean;
 }
 
+/** The matches of the last unmapped analysis, read from the run result; none before an analysis. */
+const shapeMatchesOf = (snapshot: LocalidadesMdmRunSnapshot): ShapeMatch[] => {
+  const result = snapshot.job?.result;
+  return result?.stage === LOCALIDADES_MDM_STAGE.UNMAPPED ? result.shapeMatches : [];
+};
 function renderStep(state: LocalidadesMdmWizardState, context: StepContext): React.ReactNode {
   const { dispatch } = context;
+  const eligible = context.candidates.eligible;
+  const shapeMatches = shapeAnalysisCurrent(state) ? shapeMatchesOf(context.snapshot) : [];
+  const shapeFillLines = shapeMatches
+    .filter((match) => match.cls === SHAPE_MATCH_CLASS.FILL && !match.clashes)
+    .map((match) => match.line);
   switch (state.step) {
-    case LocalidadesMdmStep.CONNECTION:
-      return (
-        <ConnectionStep
-          connection={state.connection}
-          profiles={context.profiles}
-          activeProfileId={context.activeProfileId}
-          onFieldChange={context.onFieldChange}
-          onSelectProfile={context.onSelectProfile}
-          onSaveProfile={context.onSaveProfile}
-          onDeleteProfile={context.onDeleteProfile}
-          blockingReason={blockingReason(state)}
-          extraField={<LocalidadesMdmStageField stage={state.stage} onStageChange={context.onStageChange} />}
-        />
-      );
     case LocalidadesMdmStep.FILES:
       return (
         <LocalidadesMdmFilesStep
@@ -225,18 +294,46 @@ function renderStep(state: LocalidadesMdmWizardState, context: StepContext): Rea
     case LocalidadesMdmStep.REVIEW:
       return (
         <LocalidadesMdmReviewStep
-          request={toLocalidadesMdmStartRequest(state, ANALYZE)}
+          request={toLocalidadesMdmStartRequest(state, ANALYZE, eligible, shapeFillLines)}
           acknowledged={state.confirmation.acknowledged}
           canAnalyze={canAnalyzeNow(state)}
           canLoad={canLoadNow(state)}
           busy={context.isRunActive}
           runBlockedReason={runBlockedReason(state)}
+          shapesSection={
+            state.stage === LOCALIDADES_MDM_STAGE.UNMAPPED ? (
+              <ShapefileSection
+                shapes={state.shapes}
+                matches={shapeMatches}
+                hasAnalysis={shapeAnalysisCurrent(state) && context.snapshot.job?.result !== undefined}
+                onLoaded={(draft) => dispatch({ type: "shapeLoaded", draft })}
+                onPatch={(patch) => dispatch({ type: "shapePatched", patch })}
+                onAcceptSet={(lines) => dispatch({ type: "shapeAcceptSet", lines })}
+                onClear={() => dispatch({ type: "shapeCleared" })}
+              />
+            ) : undefined
+          }
+          choicesSection={
+            state.stage === LOCALIDADES_MDM_STAGE.UNMAPPED ? (
+              <LocalidadChoicesSection
+                passwordMissing={state.connection.password === ""}
+                candidatesState={context.candidates}
+                choices={state.choices}
+                onChoose={(code, candidate) => dispatch({ type: "choiceChosen", code, candidate })}
+                onClear={(code) => dispatch({ type: "choiceCleared", code })}
+                fetchGeometry={context.fetchGeometry}
+              />
+            ) : undefined
+          }
           onConfirmationChange={(patch) => dispatch({ type: "confirmationChanged", patch })}
           onAnalyze={() => {
-            if (canAnalyzeNow(state)) context.startRun(toLocalidadesMdmStartRequest(state, ANALYZE));
+            if (canAnalyzeNow(state)) {
+              dispatch({ type: "analysisRequested" });
+              context.startRun(toLocalidadesMdmStartRequest(state, ANALYZE, eligible, shapeFillLines));
+            }
           }}
           onLoad={() => {
-            if (canLoadNow(state)) context.startRun(toLocalidadesMdmStartRequest(state, LOAD));
+            if (canLoadNow(state)) context.startRun(toLocalidadesMdmStartRequest(state, LOAD, eligible, shapeFillLines));
           }}
         />
       );
